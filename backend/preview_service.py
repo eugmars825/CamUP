@@ -5,10 +5,11 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Literal
 
-from .config import BIN_DIR
+from .config import BIN_DIR, FFMPEG_NAME
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".insp", ".png", ".heic", ".dng", ".raw", ".arw", ".cr2", ".cr3"}
 PREVIEWABLE_IMAGE_EXTS = {".jpg", ".jpeg", ".insp", ".png"}
@@ -29,7 +30,7 @@ def classify_media_type(file_name: str) -> Literal["image", "video"]:
 
 
 def find_ffmpeg_executable() -> str | None:
-    bundled = BIN_DIR / "ffmpeg.exe"
+    bundled = BIN_DIR / FFMPEG_NAME
     if bundled.is_file():
         return str(bundled)
 
@@ -37,12 +38,19 @@ def find_ffmpeg_executable() -> str | None:
     if on_path:
         return on_path
 
-    winget_root = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Packages"
-    if winget_root.is_dir():
-        for pkg in sorted(winget_root.glob("Gyan.FFmpeg*"), reverse=True):
-            for candidate in pkg.rglob("ffmpeg.exe"):
-                if candidate.is_file():
-                    return str(candidate)
+    if sys.platform == "darwin":
+        for brew_path in (Path("/opt/homebrew/bin/ffmpeg"), Path("/usr/local/bin/ffmpeg")):
+            if brew_path.is_file():
+                return str(brew_path)
+        return None
+
+    if sys.platform == "win32":
+        winget_root = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Packages"
+        if winget_root.is_dir():
+            for pkg in sorted(winget_root.glob("Gyan.FFmpeg*"), reverse=True):
+                for candidate in pkg.rglob("ffmpeg.exe"):
+                    if candidate.is_file():
+                        return str(candidate)
     return None
 
 

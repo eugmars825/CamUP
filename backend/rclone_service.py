@@ -250,7 +250,7 @@ class RcloneService:
             raise ValueError(f"Unsupported rclone provider: {provider}")
         remote_name = validate_remote_name(name)
         if not self.is_available():
-            raise RuntimeError("bin/rclone.exe was not found.")
+            raise RuntimeError(f"rclone binary was not found ({self.rclone_bin}).")
 
         cmd = [str(self.rclone_bin), "config", "create", remote_name, provider]
         if provider == "drive" and "scope" not in params:

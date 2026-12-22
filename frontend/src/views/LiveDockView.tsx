@@ -232,7 +232,11 @@ export function LiveDockView({
                   <div>
                     <h3 className="device-name">{cameraDisplayName(dev.camera_type)}</h3>
                     <div className="device-meta mono">
-                      {dev.mtp_only ? dev.label : `${dev.drive_id}:\\ ${dev.label} (${dev.volume_serial})`}
+                      {dev.mtp_only
+                        ? dev.label
+                        : dev.root_path.includes(":\\")
+                          ? `${dev.drive_id}:\\ ${dev.label} (${dev.volume_serial})`
+                          : `${dev.root_path} (${dev.volume_serial})`}
                     </div>
                   </div>
                   <span className={`status-tag ${dev.mtp_only ? "warning" : dev.ignored ? "" : "success"}`}>
@@ -474,7 +478,11 @@ export function LiveDockView({
 
       <Modal
         open={Boolean(browseDevice)}
-        title={browseDevice ? `${cameraDisplayName(browseDevice.camera_type)} Media (${browseDevice.drive_id}:)` : "Camera Media"}
+        title={
+          browseDevice
+            ? `${cameraDisplayName(browseDevice.camera_type)} Media (${browseDevice.drive_id.length === 1 ? `${browseDevice.drive_id}:` : browseDevice.label})`
+            : "Camera Media"
+        }
         onClose={() => setBrowseDevice(null)}
         wide
       >

@@ -1,4 +1,4 @@
-"""Runtime paths and environment overrides for CamUP (source and frozen exe)."""
+"""Runtime paths and environment overrides for CamUP (source and frozen app)."""
 
 from __future__ import annotations
 
@@ -12,20 +12,49 @@ APP_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else Path(__file__)
 BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR)).resolve()
 ROOT_DIR = APP_DIR
 
+RCLONE_NAME = "rclone.exe" if sys.platform == "win32" else "rclone"
+INSTAPI_NAME = "instapi360.exe" if sys.platform == "win32" else "instapi360"
+FFMPEG_NAME = "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
+
 
 def _resolve_resource(relative_path: str) -> Path:
-    app_candidate = APP_DIR / relative_path
-    if app_candidate.exists():
-        return app_candidate
-    bundle_candidate = BUNDLE_DIR / relative_path
-    if bundle_candidate.exists():
-        return bundle_candidate
-    return app_candidate
+    candidates = [
+        APP_DIR / relative_path,
+        APP_DIR.parent / "Resources" / relative_path,
+        BUNDLE_DIR / relative_path,
+    ]
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return candidates[0]
+
+
+def _resolve_binary(name: str) -> Path:
+    candidates = [
+        APP_DIR.parent / "Resources" / "bin" / name,
+        APP_DIR / "bin" / name,
+        BUNDLE_DIR / "bin" / name,
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+
+    found = shutil.which(name)
+    if found:
+        return Path(found)
+
+    if sys.platform == "darwin":
+        for brew_dir in (Path("/opt/homebrew/bin"), Path("/usr/local/bin")):
+            candidate = brew_dir / name
+            if candidate.is_file():
+                return candidate
+
+    return APP_DIR / "bin" / name
 
 
 BIN_DIR = _resolve_resource("bin")
-RCLONE_BIN = _resolve_resource("bin/rclone.exe")
-INSTAPI_BIN = _resolve_resource("bin/instapi360.exe")
+RCLONE_BIN = _resolve_binary(RCLONE_NAME)
+INSTAPI_BIN = _resolve_binary(INSTAPI_NAME)
 FRONTEND_DIST = _resolve_resource("frontend/dist")
 
 DEFAULT_HOST = "127.0.0.1"
@@ -48,13 +77,18 @@ def get_data_dir() -> Path:
     if override:
         path = Path(override).resolve()
     elif IS_FROZEN:
-        portable_data = APP_DIR / "data"
-        if (portable_data / "camup.db").exists() or _is_dir_writable(portable_data):
-            path = portable_data
+        if sys.platform == "darwin":
+            path = Path.home() / "Library" / "Application Support" / "CamUP"
+        elif sys.platform == "win32":
+            portable_data = APP_DIR / "data"
+            if (portable_data / "camup.db").exists() or _is_dir_writable(portable_data):
+                path = portable_data
+            else:
+                local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
+                base = Path(local_app_data) if local_app_data else (Path.home() / "AppData" / "Local")
+                path = base / "CamUP"
         else:
-            local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
-            base = Path(local_app_data) if local_app_data else (Path.home() / "AppData" / "Local")
-            path = base / "CamUP"
+            path = Path.home() / ".local" / "share" / "CamUP"
     else:
         path = ROOT_DIR / "data"
     path.mkdir(parents=True, exist_ok=True)

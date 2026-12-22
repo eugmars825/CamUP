@@ -59,6 +59,8 @@ export function RulesSettingsView({
     }
   };
 
+  const isMac = autostart.platform === "darwin";
+
   const handleAutostartToggle = async () => {
     setStartupBusy(true);
     try {
@@ -66,13 +68,21 @@ export function RulesSettingsView({
       onAutostartUpdated(res.autostart);
       onNotify(
         "success",
-        res.autostart.enabled ? "Windows startup enabled" : "Windows startup disabled",
         res.autostart.enabled
-          ? "CamUP will start quietly in the tray when you sign in."
+          ? isMac
+            ? "macOS login startup enabled"
+            : "Windows startup enabled"
+          : isMac
+            ? "macOS login startup disabled"
+            : "Windows startup disabled",
+        res.autostart.enabled
+          ? isMac
+            ? "CamUP will launch quietly when you log in."
+            : "CamUP will start quietly in the tray when you sign in."
           : "CamUP will only run when launched manually."
       );
     } catch (err) {
-      onNotify("error", "Startup toggle failed", err instanceof Error ? err.message : "Registry write failed.");
+      onNotify("error", "Startup toggle failed", err instanceof Error ? err.message : "Could not update startup setting.");
     } finally {
       setStartupBusy(false);
     }
@@ -240,9 +250,19 @@ export function RulesSettingsView({
       <section className="section-block panel" aria-labelledby="windows-tray-heading">
         <div className="settings-row">
           <div className="settings-copy">
-            <h3 id="windows-tray-heading">Start CamUP quietly in Windows tray</h3>
+            <h3 id="windows-tray-heading">
+              {isMac ? "Start CamUP quietly at macOS login" : "Start CamUP quietly in Windows tray"}
+            </h3>
             <p>
-              Registers CamUP in your Windows user Startup key (<code className="mono">HKCU\...\Run\CamUP</code>) so plugging in a camera triggers auto-backup even without opening the app window.
+              {isMac ? (
+                <>
+                  Creates a user LaunchAgent (<code className="mono">~/Library/LaunchAgents/com.camup.agent.plist</code>) so plugging in a camera triggers auto-backup after login.
+                </>
+              ) : (
+                <>
+                  Registers CamUP in your Windows user Startup key (<code className="mono">HKCU\...\Run\CamUP</code>) so plugging in a camera triggers auto-backup even without opening the app window.
+                </>
+              )}
             </p>
             {autostart.supported && autostart.command ? (
               <div className="path-preview mono">{autostart.command}</div>
@@ -252,7 +272,7 @@ export function RulesSettingsView({
             type="button"
             role="switch"
             aria-checked={autostart.enabled}
-            aria-label="Toggle start CamUP with Windows"
+            aria-label={isMac ? "Toggle start CamUP at macOS login" : "Toggle start CamUP with Windows"}
             className="switch"
             disabled={!autostart.supported || startupBusy}
             onClick={handleAutostartToggle}

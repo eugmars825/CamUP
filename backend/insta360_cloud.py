@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -113,6 +114,28 @@ def find_chromium_executable() -> str | None:
     env_chrome = os.environ.get("CHROME", "").strip()
     if env_chrome and Path(env_chrome).is_file():
         return env_chrome
+
+    if sys.platform == "darwin":
+        mac_candidates = [
+            Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+            Path("/Applications/Chromium.app/Contents/MacOS/Chromium"),
+            Path("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"),
+            Path("/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"),
+        ]
+        for path in mac_candidates:
+            if path.is_file():
+                return str(path)
+        pw_root = Path.home() / "Library" / "Caches" / "ms-playwright"
+        if pw_root.is_dir():
+            for pw_dir in sorted(
+                (p for p in pw_root.iterdir() if p.is_dir() and p.name.startswith("chromium-")),
+                key=lambda p: p.name,
+                reverse=True,
+            ):
+                for exe in pw_dir.glob("chrome-mac*/*.app/Contents/MacOS/*"):
+                    if exe.is_file():
+                        return str(exe)
+        return None
 
     standard_candidates = [
         Path(os.environ.get("ProgramFiles", "")) / "Google/Chrome/Application/chrome.exe",
@@ -262,7 +285,7 @@ class Insta360CloudService:
                 "browser_path": chrome,
                 "staging_dir": staging_dir,
                 "staging_free_bytes": staging_free,
-                "message": "bin/instapi360.exe was not found.",
+                "message": f"instapi360 binary was not found ({self.instapi_bin}).",
             }
         try:
             proc = subprocess.run(
@@ -307,7 +330,7 @@ class Insta360CloudService:
 
     def start_login(self) -> dict[str, Any]:
         if not self.instapi_bin.is_file():
-            raise RuntimeError("bin/instapi360.exe was not found.")
+            raise RuntimeError(f"instapi360 binary was not found ({self.instapi_bin}).")
         chrome = find_chromium_executable()
         if not chrome:
             raise RuntimeError("No Chrome, Chromium, or Edge browser executable found for Insta360+ login.")
@@ -388,7 +411,7 @@ class Insta360CloudService:
                 "clips": [],
                 "video_count": 0,
                 "image_count": 0,
-                "errors": ["bin/instapi360.exe was not found."],
+                "errors": [f"instapi360 binary was not found ({self.instapi_bin})."],
             }
         # Probe sg first for APAC libraries while tolerating older binaries without sg/jp.
         candidates = ["sg", "global", "us", "jp", "cn"] if region == "auto" else [region]
@@ -494,7 +517,7 @@ class Insta360CloudService:
 
     def generate_preview(self, media_id: str, region: str = "auto") -> dict[str, Any]:
         if not self.instapi_bin.is_file():
-            raise RuntimeError("bin/instapi360.exe was not found.")
+            raise RuntimeError(f"instapi360 binary was not found ({self.instapi_bin}).")
         lock = self._get_preview_lock(media_id)
         with lock:
             active_region, parts = self._resolve_region_for_item(media_id, region)

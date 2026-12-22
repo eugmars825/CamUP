@@ -102,6 +102,13 @@ class DesktopWindow:
                 hwnd = self._find_own_hwnd()
                 if hwnd:
                     win32gui.SetForegroundWindow(hwnd)
+            elif sys.platform == "darwin":
+                try:
+                    import AppKit
+
+                    AppKit.NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+                except Exception:
+                    pass
             return True
         except Exception:
             return False
@@ -158,9 +165,9 @@ class DesktopWindow:
         self._window = window
 
         def _on_closing() -> bool:
-            # Closing the window keeps CamUP running in the system tray for USB auto-backup.
-            if self._quitting.is_set():
+            if self._quitting.is_set() or sys.platform != "win32":
                 return True
+            # On Windows, closing keeps CamUP running in the system tray for USB auto-backup.
             try:
                 window.hide()
                 if not self._notified_tray_hide and self._on_hide_to_tray:
@@ -179,9 +186,16 @@ class DesktopWindow:
         storage_dir = get_data_dir() / "webview2"
         storage_dir.mkdir(parents=True, exist_ok=True)
 
-        webview.start(
-            gui="edgechromium",
-            private_mode=False,
-            storage_path=str(storage_dir),
-            icon=str(self._icon_path),
-        )
+        if sys.platform == "darwin":
+            webview.start(
+                gui="cocoa",
+                private_mode=False,
+                storage_path=str(storage_dir),
+            )
+        else:
+            webview.start(
+                gui="edgechromium",
+                private_mode=False,
+                storage_path=str(storage_dir),
+                icon=str(self._icon_path),
+            )

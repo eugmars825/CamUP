@@ -102,6 +102,7 @@ export interface AutostartStatus {
   supported: boolean;
   enabled: boolean;
   command: string;
+  platform?: string;
   error?: string;
 }
 

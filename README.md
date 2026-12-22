@@ -2,7 +2,7 @@
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
-CamUP is a local Windows desktop application for automatic USB media backup from Insta360, DJI Action, and generic DCIM cameras to Google Drive, other rclone clouds (OneDrive, Dropbox, S3/R2, Backblaze B2, SFTP, WebDAV), and local or NAS folders. It also supports browsing and backing up Insta360+ Cloud libraries through local staging.
+CamUP is a local Windows and macOS desktop application for automatic USB media backup from Insta360, DJI Action, and generic DCIM cameras to Google Drive, other rclone clouds (OneDrive, Dropbox, S3/R2, Backblaze B2, SFTP, WebDAV), and local or NAS folders. It also supports browsing and backing up Insta360+ Cloud libraries through local staging.
 
 ## Screenshots
 
@@ -32,57 +32,62 @@ CamUP is a local Windows desktop application for automatic USB media backup from
 
 ## Key Features
 
-- Automatic USB plug-in detection via Win32 `WM_DEVICECHANGE` and PnP VID checks, including SD card swap handling on always-connected card readers.
+- Automatic USB plug-in detection on Windows (`WM_DEVICECHANGE` and PnP VIDs) and macOS (`/Volumes` via `diskutil` and `system_profiler`), including SD card swap handling on always-connected card readers.
 - Copy-and-keep policy: originals stay untouched on camera SD cards and Insta360+ Cloud.
 - SHA-256 fast-hash deduplication ledger stored locally in SQLite so re-plugged cards skip already-verified files.
 - Multi-destination fan-out with configurable concurrency (`rclone_transfers`), bandwidth limiting, and live progress/failure reporting over SSE.
 - On-demand media browsing and preview modal for both USB camera cards and Insta360+ Cloud items (Pillow thumbnails for images, ffmpeg frame/video previews for clips).
-- Portable Windows desktop window powered by `pywebview` and Microsoft Edge WebView2, with system tray minimization and optional quiet Windows startup.
+- Native desktop window powered by `pywebview` (Microsoft Edge WebView2 on Windows with tray minimization, native WKWebView on macOS) with optional quiet startup (Windows Startup key or macOS LaunchAgent).
 - Local API hardening (Host header validation, Origin/Sec-Fetch-Site checks on mutating routes, CSV formula neutralization, and strict media path traversal guards).
 
 ## Prerequisites
 
 - Python 3.11+
 - Node.js 20+ (to build the React/Vite frontend)
-- Windows 10/11 with Microsoft Edge WebView2 Runtime for native desktop mode
-- External binaries placed under `bin/` (excluded from git):
-  - `bin/rclone.exe` (required for cloud destinations)
-  - `bin/instapi360.exe` (optional, required for Insta360+ Cloud features)
-  - `bin/ffmpeg.exe` (optional, also discovered on `PATH` or WinGet for video thumbnails/previews)
+- Windows 10/11 with Microsoft Edge WebView2 Runtime, or macOS 13+ (Apple Silicon `arm64` / Intel `x86_64`)
+- External binaries placed under `bin/` (excluded from git; bundled automatically in GitHub Release archives):
+  - `bin/rclone.exe` (Windows) or `bin/rclone` (macOS; also discovered on `PATH` / Homebrew)
+  - `bin/instapi360.exe` (Windows) or `bin/instapi360` (macOS; optional, required for Insta360+ Cloud)
+  - `bin/ffmpeg.exe` / `ffmpeg` (optional, also discovered on `PATH`, Homebrew, or WinGet for video thumbnails/previews)
 
 ## Quick Start
 
-- **Download the portable Windows build:** grab `CamUP-v0.1.0-windows-x64.zip` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/eugmars825/CamUP/releases/latest), extract, and launch `CamUP\CamUP.exe`.
+Download prebuilt releases from [GitHub Releases](https://github.com/eugmars825/CamUP/releases/latest):
+
+- **Windows (`x64`):** extract `CamUP-v0.2.0-windows-x64.zip` and launch `CamUP\CamUP.exe`.
+- **macOS (`arm64` Apple Silicon & `x86_64` Intel):** extract `CamUP-v0.2.0-macos-arm64.zip` or `CamUP-v0.2.0-macos-x86_64.zip`, drag `CamUP.app` into `/Applications`. Because builds are ad-hoc signed without an Apple Developer ID, run `xattr -cr /Applications/CamUP.app` (or Right-Click -> Open) on first launch.
+
+Verify downloads against the matching `SHA256SUMS-*.txt` file.
 
 To run or build from source:
 
 1. Install Python dependencies:
 
-   ```powershell
+   ```bash
    python -m pip install -r requirements.txt
    ```
 
 2. Build the frontend:
 
-   ```powershell
-   Set-Location frontend
-   npm.cmd ci
-   npm.cmd run build
-   Set-Location ..
+   ```bash
+   cd frontend
+   npm ci
+   npm run build
+   cd ..
    ```
+
+   *(On Windows PowerShell, use `npm.cmd`.)*
 
 3. Run the desktop app from source:
 
-   ```powershell
+   ```bash
    python -m backend.main --mode app
    ```
 
-4. Build the portable Windows executable (`dist/CamUP/CamUP.exe`):
+4. Build release bundles:
 
-   ```powershell
-   python -m pip install -r requirements-dev.txt
-   python -B build_exe.py
-   ```
+   - **Windows (`dist/CamUP/CamUP.exe`):** `python -m pip install -r requirements-dev.txt && python -B build_exe.py`
+   - **macOS (`CamUP.app` + release zip):** `python -m pip install -r requirements.txt pyinstaller httpx && python -B build_mac.py`
 
 ## Testing
 

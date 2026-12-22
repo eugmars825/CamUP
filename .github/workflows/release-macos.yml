@@ -1,0 +1,106 @@
+name: Release macOS
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach assets to (e.g. v0.2.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            rclone_arch: arm64
+            instapi_arch: aarch64-apple-darwin
+          - runner: macos-15-intel
+            arch: x86_64
+            rclone_arch: amd64
+            instapi_arch: x86_64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Resolve release tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install Python build and runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller httpx
+
+      - name: Run unit tests
+        run: python -B -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Download macOS rclone and instapi360 binaries
+        run: |
+          set -euo pipefail
+          mkdir -p bin tmp_dl
+          curl -fsSL "https://github.com/rclone/rclone/releases/download/v1.76.1/rclone-v1.76.1-osx-${{ matrix.rclone_arch }}.zip" -o tmp_dl/rclone.zip
+          unzip -q -j tmp_dl/rclone.zip "*/rclone" -d bin/
+          chmod 0755 bin/rclone
+          curl -fsSL "https://github.com/sunsided/instapi360/releases/download/v0.2.0/instapi360-v0.2.0-${{ matrix.instapi_arch }}.tar.gz" -o tmp_dl/instapi.tar.gz
+          tar -xzf tmp_dl/instapi.tar.gz -C tmp_dl/
+          INST_BIN="$(find tmp_dl -type f -name instapi360 | head -n 1)"
+          test -n "${INST_BIN}"
+          cp "${INST_BIN}" bin/instapi360
+          chmod 0755 bin/instapi360
+          rm -rf tmp_dl
+          ./bin/rclone version | head -n 1
+          ./bin/instapi360 --version
+
+      - name: Build, sign, smoke-test, and package CamUP.app
+        run: |
+          python -B build_mac.py --version "${{ steps.meta.outputs.tag }}" --arch "${{ matrix.arch }}" --out-dir release_out
+
+      - name: Upload macOS release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release create "${TAG}" --title "CamUP ${TAG}" --notes "Automated release assets for CamUP ${TAG}." || true
+          fi
+          gh release upload "${TAG}" \
+            "release_out/CamUP-${TAG}-macos-${ARCH}.zip" \
+            "release_out/SHA256SUMS-macos-${ARCH}.txt" \
+            --clobber

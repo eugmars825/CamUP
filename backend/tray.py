@@ -61,6 +61,37 @@ def ensure_tray_icon(icon_path: Path | None = None) -> Path:
     return path
 
 
+def ensure_mac_icon(icon_path: Path) -> Path:
+    if icon_path.is_file():
+        return icon_path
+    from PIL import Image, ImageDraw
+
+    size = 512
+    img = Image.new("RGBA", (size, size), (19, 18, 16, 255))
+    draw = ImageDraw.Draw(img)
+    bracket = (243, 239, 232, 255)
+    accent = (224, 122, 46, 255)
+    pad = 48
+    t = 40
+    arm = 128
+    draw.rectangle([pad, pad, pad + arm, pad + t], fill=bracket)
+    draw.rectangle([pad, pad, pad + t, pad + arm], fill=bracket)
+    draw.rectangle([size - pad - arm, pad, size - pad, pad + t], fill=bracket)
+    draw.rectangle([size - pad - t, pad, size - pad, pad + arm], fill=bracket)
+    draw.rectangle([pad, size - pad - t, pad + arm, size - pad], fill=bracket)
+    draw.rectangle([pad, size - pad - arm, pad + t, size - pad], fill=bracket)
+    draw.rectangle([size - pad - arm, size - pad - t, size - pad, size - pad], fill=bracket)
+    draw.rectangle([size - pad - t, size - pad - arm, size - pad, size - pad], fill=bracket)
+    draw.ellipse([160, 160, 352, 352], fill=accent)
+    icon_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        img.save(icon_path, format="ICNS")
+    except Exception:
+        img.save(icon_path.with_suffix(".png"), format="PNG")
+        return icon_path.with_suffix(".png")
+    return icon_path
+
+
 class TrayController:
     """Runs a quiet Windows Shell_NotifyIcon loop on a background thread."""
 

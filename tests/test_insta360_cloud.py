@@ -46,7 +46,30 @@ class Insta360CloudTests(unittest.TestCase):
                 "ProgramFiles(x86)": str(Path(tmp) / "PF86"),
                 "LOCALAPPDATA": str(local_app),
             }
-            with patch.dict(os.environ, env, clear=False):
+            with patch("backend.insta360_cloud.sys.platform", "win32"), patch.dict(os.environ, env, clear=False):
+                self.assertEqual(find_chromium_executable(), str(pw_exe))
+
+    def test_find_chromium_macos_discovers_playwright(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_home = Path(tmp)
+            pw_exe = (
+                fake_home
+                / "Library"
+                / "Caches"
+                / "ms-playwright"
+                / "chromium-1255"
+                / "chrome-mac-arm64"
+                / "Google Chrome for Testing.app"
+                / "Contents"
+                / "MacOS"
+                / "Google Chrome for Testing"
+            )
+            pw_exe.parent.mkdir(parents=True)
+            pw_exe.write_bytes(b"chrome")
+            with patch("backend.insta360_cloud.sys.platform", "darwin"), patch.dict(
+                os.environ, {"CHROME": ""}, clear=False
+            ), patch.object(Path, "home", return_value=fake_home), patch.object(Path, "is_file", autospec=True) as mock_is_file:
+                mock_is_file.side_effect = lambda p: str(p) == str(pw_exe)
                 self.assertEqual(find_chromium_executable(), str(pw_exe))
 
     def test_list_clips_auto_prefers_sg(self) -> None:
@@ -75,12 +98,27 @@ class Insta360CloudTests(unittest.TestCase):
             app_dir = Path(tmp) / "CamUP"
             app_dir.mkdir()
             env = {"CAMUP_DATA_DIR": "", "LOCALAPPDATA": str(Path(tmp) / "LocalApp")}
-            with patch.dict(os.environ, env, clear=False), patch.object(camup_config, "IS_FROZEN", True), patch.object(
+            with patch.object(camup_config.sys, "platform", "win32"), patch.dict(
+                os.environ, env, clear=False
+            ), patch.object(camup_config, "IS_FROZEN", True), patch.object(
                 camup_config, "APP_DIR", app_dir
             ):
                 data_dir = camup_config.get_data_dir()
                 self.assertEqual(data_dir, app_dir / "data")
                 self.assertTrue((app_dir / "data").is_dir())
+
+    def test_frozen_get_data_dir_macos_uses_application_support(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_home = Path(tmp)
+            with patch.object(camup_config.sys, "platform", "darwin"), patch.dict(
+                os.environ, {"CAMUP_DATA_DIR": ""}, clear=False
+            ), patch.object(camup_config, "IS_FROZEN", True), patch.object(
+                Path, "home", return_value=fake_home
+            ):
+                data_dir = camup_config.get_data_dir()
+                expected = fake_home / "Library" / "Application Support" / "CamUP"
+                self.assertEqual(data_dir, expected)
+                self.assertTrue(expected.is_dir())
 
     def test_rolling_transfer_deletes_staging_skips_and_handles_collision(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

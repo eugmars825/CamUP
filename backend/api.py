@@ -36,6 +36,10 @@ from .rclone_service import RcloneService, validate_remote_name
 from .usb_watcher import ConnectedDevice, USBWatcher
 
 
+def _fmt_drive(drive_id: str) -> str:
+    return f"{drive_id}:" if len(drive_id) == 1 else drive_id
+
+
 class AppContext:
     """Holds long-lived services attached to a FastAPI app instance."""
 
@@ -77,7 +81,7 @@ class AppContext:
         self.engine.handle_camera_removed(drive_id)
         self.broker.publish("toast", {
             "level": "warning",
-            "title": f"Drive {drive_id}: disconnected",
+            "title": f"Drive {_fmt_drive(drive_id)} disconnected",
             "message": "Reconnect the camera via USB to resume any remaining files.",
         })
 
@@ -86,14 +90,14 @@ class AppContext:
         if not settings.get("auto_backup_enabled", True):
             self.broker.publish("toast", {
                 "level": "info",
-                "title": f"{dev.camera_type} detected on {dev.drive_id}:",
+                "title": f"{dev.camera_type} detected on {_fmt_drive(dev.drive_id)}",
                 "message": "Auto-backup is paused. Start backup manually from Live Dock.",
             })
             return
         if not [d for d in self.db.list_destinations() if d["enabled"]]:
             self.broker.publish("toast", {
                 "level": "warning",
-                "title": f"{dev.camera_type} detected on {dev.drive_id}:",
+                "title": f"{dev.camera_type} detected on {_fmt_drive(dev.drive_id)}",
                 "message": "No enabled destination configured yet. Add one in Destinations.",
             })
             return
@@ -109,7 +113,7 @@ class AppContext:
         except Exception as exc:
             self.broker.publish("toast", {
                 "level": "error",
-                "title": f"Auto-backup failed for {dev.drive_id}:",
+                "title": f"Auto-backup failed for {_fmt_drive(dev.drive_id)}",
                 "message": str(exc)[:220],
             })
 
@@ -272,7 +276,7 @@ def create_app(
     def backup_device(drive_id: str) -> dict[str, Any]:
         dev = ctx.watcher.get_device(drive_id.upper())
         if not dev:
-            raise HTTPException(status_code=404, detail=f"Drive {drive_id}: is not mounted.")
+            raise HTTPException(status_code=404, detail=f"Drive {_fmt_drive(drive_id)} is not mounted.")
         try:
             job = ctx.engine.start_usb_backup(
                 root_path=Path(dev.root_path),
@@ -290,7 +294,7 @@ def create_app(
     def ignore_device(drive_id: str) -> dict[str, Any]:
         dev = ctx.watcher.get_device(drive_id.upper())
         if not dev:
-            raise HTTPException(status_code=404, detail=f"Drive {drive_id}: is not mounted.")
+            raise HTTPException(status_code=404, detail=f"Drive {_fmt_drive(drive_id)} is not mounted.")
         settings = ctx.db.get_settings()
         ignored = list(settings.get("ignored_volumes", []))
         serial = dev.volume_serial.upper()
@@ -551,7 +555,7 @@ def create_app(
 
         dev = ctx.watcher.get_device(drive_id.upper())
         if not dev or not dev.root_path:
-            raise HTTPException(status_code=404, detail=f"Drive {drive_id}: is not mounted.")
+            raise HTTPException(status_code=404, detail=f"Drive {_fmt_drive(drive_id)} is not mounted.")
         settings = ctx.db.get_settings()
         scan = scan_camera_source(
             Path(dev.root_path),
@@ -589,7 +593,7 @@ def create_app(
     def _resolve_device_file(drive_id: str, rel: str) -> Path:
         dev = ctx.watcher.get_device(drive_id.upper())
         if not dev or not dev.root_path:
-            raise HTTPException(status_code=404, detail=f"Drive {drive_id}: is not mounted.")
+            raise HTTPException(status_code=404, detail=f"Drive {_fmt_drive(drive_id)} is not mounted.")
         base = Path(dev.root_path).resolve()
         candidate = (base / rel).resolve()
         try:

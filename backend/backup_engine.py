@@ -282,8 +282,13 @@ class BackupEngine:
             raise ValueError("Source path is no longer accessible. Reconnect the camera or folder first.")
         src_str = str(prev["source_path"])
         drive_id: str | None = None
-        if prev["source_type"] == "usb" and len(src_str) >= 2 and src_str[1] == ":":
-            drive_id = src_str[0].upper()
+        if prev["source_type"] == "usb":
+            if len(src_str) >= 2 and src_str[1] == ":":
+                drive_id = src_str[0].upper()
+            elif src_str.startswith("/Volumes/"):
+                from .usb_watcher import mac_drive_id
+
+                drive_id = mac_drive_id(src)
         return self.start_usb_backup(
             root_path=src,
             label=prev["device_label"],

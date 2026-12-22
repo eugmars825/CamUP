@@ -670,12 +670,18 @@ function Wait-DriveFsCloudSync {
         [int]$TimeoutMinutes = 45
     )
     if ($Parts.Count -eq 0) {
-        return [PSCustomObject]@{ Ok = $true; Reason = 'All parts already synced' }
+        return [PSCustomObject]@{ Ok = $true; Reason = 'All parts already synced'; RateLimited = $false }
     }
     $pyExe = (Get-Command python -ErrorAction SilentlyContinue)
     if (-not $pyExe) {
-        return [PSCustomObject]@{ Ok = $false; Reason = 'python not found for DriveFS SQLite verification' }
+        return [PSCustomObject]@{ Ok = $false; Reason = 'python not found for DriveFS SQLite verification'; RateLimited = $false }
     }
+    [int64]$totalBytes = 0
+    foreach ($p in $Parts) {
+        $totalBytes += [int64]$p.Size
+    }
+    $effectiveTimeoutMin = [math]::Max($TimeoutMinutes, [int][math]::Ceiling($totalBytes / (3MB * 60)) + 20)
+    $effectiveTimeoutMin = [math]::Min(360, $effectiveTimeoutMin)
     $specsJson = ($Parts | ForEach-Object { @{ name = $_.SafeName; size = [int64]$_.Size } } | ConvertTo-Json -Compress)
     if ($Parts.Count -eq 1) { $specsJson = "[$specsJson]" }
     $tmpSpec = Join-Path $StagingDir ("_dfs_check_{0}.json" -f ([guid]::NewGuid().ToString('N').Substring(0, 8)))
@@ -702,7 +708,8 @@ finally:
     con.close()
 '@
 
-    $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
+    $startTime = Get-Date
+    $deadline = $startTime.AddMinutes($effectiveTimeoutMin)
     $lastReport = [datetime]::MinValue
     try {
         while ((Get-Date) -lt $deadline) {
@@ -713,19 +720,37 @@ finally:
                 $tot = [int]$Matches[2]
                 $ops = [int]$Matches[3]
                 if ($conf -ge $tot -and $ops -le 2) {
-                    return [PSCustomObject]@{ Ok = $true; Reason = "Cloud-confirmed $conf/$tot (ops=$ops)" }
+                    return [PSCustomObject]@{ Ok = $true; Reason = "Cloud-confirmed $conf/$tot (ops=$ops)"; RateLimited = $false }
                 }
                 if (((Get-Date) - $lastReport).TotalSeconds -ge 15) {
+                    $elapsedMin = [math]::Floor(((Get-Date) - $startTime).TotalMinutes)
                     $cFree = [math]::Round((Get-DriveFreeBytes -TargetPath 'C:\') / 1GB, 1)
                     $stagingRoot = [System.IO.Path]::GetPathRoot([System.IO.Path]::GetFullPath($StagingDir))
                     $sFree = [math]::Round((Get-DriveFreeBytes -TargetPath $stagingRoot) / 1GB, 1)
-                    Write-Host ("  [DriveFS] Cloud-confirmed {0}/{1} part(s) | pending ops: {2} | C: {3} GB free | {4} {5} GB free" -f $conf, $tot, $ops, $cFree, $stagingRoot, $sFree) -ForegroundColor DarkCyan
+                    Write-Host ("  [DriveFS] Cloud-confirmed {0}/{1} part(s) | pending ops: {2} | elapsed {3}/{4}m | C: {5} GB free | {6} {7} GB free" -f $conf, $tot, $ops, $elapsedMin, $effectiveTimeoutMin, $cFree, $stagingRoot, $sFree) -ForegroundColor DarkCyan
                     $lastReport = Get-Date
                 }
             }
             Start-Sleep -Seconds 3
         }
-        return [PSCustomObject]@{ Ok = $false; Reason = "Timed out after ${TimeoutMinutes}m waiting for DriveFS cloud sync" }
+        $rateLimited = $false
+        $reason = "Timed out after ${effectiveTimeoutMin}m waiting for DriveFS cloud sync"
+        try {
+            $logDir = Join-Path $env:LOCALAPPDATA 'Google\DriveFS\Logs'
+            if (Test-Path -LiteralPath $logDir) {
+                $latestLog = Get-ChildItem -LiteralPath $logDir -Filter 'drive_fs*.txt' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+                if ($latestLog) {
+                    $tailLines = @(Get-Content -LiteralPath $latestLog.FullName -Tail 80 -ErrorAction SilentlyContinue)
+                    if (@($tailLines | Where-Object { $_ -match 'userRateLimitExceeded|dailyLimitExceeded|storageQuotaExceeded|750' }).Count -gt 0) {
+                        $rateLimited = $true
+                        $reason = "$reason (DriveFS log indicates possible daily quota/rate limit)"
+                    }
+                }
+            }
+        } catch {
+            # Best-effort log inspection only
+        }
+        return [PSCustomObject]@{ Ok = $false; Reason = $reason; RateLimited = $rateLimited }
     } finally {
         Remove-Item -LiteralPath $tmpSpec -Force -ErrorAction SilentlyContinue
     }
@@ -798,6 +823,7 @@ $skippedCount = 0
 $failedCount = 0
 $claimedFlatNames = @{}
 $stopForUploadLimit = $false
+$consecutiveDriveFsFails = 0
 $partsCache = @{}
 $prefetchHandle = $null
 $pipelineEnabled = (-not $NoPipeline)
@@ -890,13 +916,28 @@ try {
         $lastDownloadError = ''
         $startAttempt = 1
 
-        # Check if every part NOT yet in Google Drive already exists locally (avoids re-downloading partial clips like #237)
+        $gDestDir = $null
+        if ($activeUploadMode -eq 'DriveFS') {
+            $gDestDir = if ([string]::IsNullOrEmpty($destSubpath)) { $driveFsTargetRoot } else { Join-Path $driveFsTargetRoot $destSubpath }
+        }
+
+        # Check if every part NOT yet in Google Drive already exists locally or in DriveFS folder (avoids re-downloading partial clips like #237)
         $partsMissingRemote = @($parts | Where-Object {
             $rk = if ([string]::IsNullOrEmpty($destSubpath)) { $_.SafeName } else { "$destSubpath/$($_.SafeName)" }
             -not (Test-RemotePartMatches -RemoteIndex $remoteIndex -RelPath $rk -ExpectedSize $_.Size -ExpectedMd5 $_.Md5)
         })
-        if ($partsMissingRemote.Count -gt 0 -and (Test-LocalPartsValid -LocalClipDir $localClipDir -Parts $partsMissingRemote).Valid) {
-            Write-Host ("  Using {0} already-staged remaining part(s) (skipping re-download of {1} part(s) already in Drive)." -f $partsMissingRemote.Count, ($parts.Count - $partsMissingRemote.Count)) -ForegroundColor DarkGreen
+        $partsNeedingDownload = $partsMissingRemote
+        if ($activeUploadMode -eq 'DriveFS' -and $gDestDir) {
+            $partsNeedingDownload = @($partsMissingRemote | Where-Object {
+                $gCandidate = Join-Path $gDestDir $_.SafeName
+                -not ((Test-Path -LiteralPath $gCandidate) -and (Get-Item -LiteralPath $gCandidate).Length -eq $_.Size)
+            })
+        }
+        if ($partsMissingRemote.Count -gt 0 -and $partsNeedingDownload.Count -eq 0) {
+            Write-Host "  All $($partsMissingRemote.Count) remaining part(s) already present in DriveFS folder; waiting for cloud sync." -ForegroundColor DarkGreen
+            $downloadOk = $true
+        } elseif ($partsNeedingDownload.Count -gt 0 -and (Test-LocalPartsValid -LocalClipDir $localClipDir -Parts $partsNeedingDownload).Valid) {
+            Write-Host ("  Using {0} already-staged remaining part(s) (skipping re-download of {1} part(s) already in Drive/DriveFS)." -f $partsNeedingDownload.Count, ($parts.Count - $partsNeedingDownload.Count)) -ForegroundColor DarkGreen
             $downloadOk = $true
         }
 
@@ -965,9 +1006,42 @@ try {
 
         # Upload & clean staging (DriveFS first-party desktop sync OR stabilized rclone move)
         if ($activeUploadMode -eq 'DriveFS') {
-            $gDestDir = if ([string]::IsNullOrEmpty($destSubpath)) { $driveFsTargetRoot } else { Join-Path $driveFsTargetRoot $destSubpath }
+            if (-not $gDestDir) {
+                $gDestDir = if ([string]::IsNullOrEmpty($destSubpath)) { $driveFsTargetRoot } else { Join-Path $driveFsTargetRoot $destSubpath }
+            }
             if (-not (Test-Path -LiteralPath $gDestDir)) {
                 New-Item -ItemType Directory -Force -Path $gDestDir | Out-Null
+            }
+            $needsDiskCopy = $false
+            foreach ($p in $parts) {
+                $relKey = if ([string]::IsNullOrEmpty($destSubpath)) { $p.SafeName } else { "$destSubpath/$($p.SafeName)" }
+                if (Test-RemotePartMatches -RemoteIndex $remoteIndex -RelPath $relKey -ExpectedSize $p.Size -ExpectedMd5 $p.Md5) { continue }
+                $gCandidate = Join-Path $gDestDir $p.SafeName
+                if (-not ((Test-Path -LiteralPath $gCandidate) -and (Get-Item -LiteralPath $gCandidate).Length -eq $p.Size)) {
+                    $needsDiskCopy = $true
+                    break
+                }
+            }
+            if ($needsDiskCopy) {
+                [int64]$minFree = [math]::Max([int64]25GB, [math]::Min([int64]60GB, $clipBytes + [int64]10GB))
+                $curFree = Get-DriveFreeBytes -TargetPath $StagingDir
+                if ($curFree -lt $minFree) {
+                    Write-Host ("  [DriveFS] Low disk space ({0} free, need {1}); waiting up to 30m for cache eviction..." -f (Format-Bytes $curFree), (Format-Bytes $minFree)) -ForegroundColor DarkYellow
+                    $waitUntil = (Get-Date).AddMinutes(30)
+                    while ((Get-Date) -lt $waitUntil) {
+                        Start-Sleep -Seconds 15
+                        $curFree = Get-DriveFreeBytes -TargetPath $StagingDir
+                        if ($curFree -ge $minFree) { break }
+                    }
+                    if ($curFree -lt [int64]20GB) {
+                        $spaceErr = "Insufficient free space on staging/cache drive ($(Format-Bytes $curFree) free)"
+                        Write-Host "  FAILED_UPLOAD: $spaceErr" -ForegroundColor Red
+                        Write-ManifestEntry -MediaId $item.MediaId -Name $item.Name -Parts $parts.Count -Bytes $clipBytes -DestSubpath $destSubpath -Status 'FAILED_UPLOAD' -Notes $spaceErr
+                        $failedCount++
+                        $stopForUploadLimit = $true
+                        break
+                    }
+                }
             }
             $partsToWait = New-Object System.Collections.Generic.List[object]
             $copyOk = $true
@@ -982,12 +1056,19 @@ try {
                     }
                     continue
                 }
+                $gDestFile = Join-Path $gDestDir $p.SafeName
+                if ((Test-Path -LiteralPath $gDestFile) -and (Get-Item -LiteralPath $gDestFile).Length -eq $p.Size) {
+                    if (Test-Path -LiteralPath $localFile) {
+                        Remove-Item -LiteralPath $localFile -Force -ErrorAction SilentlyContinue
+                    }
+                    $partsToWait.Add($p)
+                    continue
+                }
                 if (-not (Test-Path -LiteralPath $localFile)) {
                     $copyOk = $false
                     $copyErr = "Missing local file before DriveFS copy: $($p.SafeName)"
                     break
                 }
-                $gDestFile = Join-Path $gDestDir $p.SafeName
                 try {
                     Copy-Item -LiteralPath $localFile -Destination $gDestFile -Force
                     $gLen = (Get-Item -LiteralPath $gDestFile).Length
@@ -1014,6 +1095,7 @@ try {
             if ($copyOk) {
                 $syncRes = Wait-DriveFsCloudSync -Parts $partsToWait.ToArray() -DbPath $driveFsDbPath
                 if ($syncRes.Ok) {
+                    $consecutiveDriveFsFails = 0
                     foreach ($p in $parts) {
                         $relKey = if ([string]::IsNullOrEmpty($destSubpath)) { $p.SafeName } else { "$destSubpath/$($p.SafeName)" }
                         $remoteIndex[$relKey] = [PSCustomObject]@{
@@ -1028,9 +1110,17 @@ try {
                     Write-ManifestEntry -MediaId $item.MediaId -Name $item.Name -Parts $parts.Count -Bytes $clipBytes -DestSubpath $destSubpath -Status 'MOVED' -Notes 'DriveFS verified'
                     $movedCount++
                 } else {
+                    $consecutiveDriveFsFails++
                     Write-Host "  FAILED_UPLOAD: $($syncRes.Reason)" -ForegroundColor Red
                     Write-ManifestEntry -MediaId $item.MediaId -Name $item.Name -Parts $parts.Count -Bytes $clipBytes -DestSubpath $destSubpath -Status 'FAILED_UPLOAD' -Notes $syncRes.Reason
                     $failedCount++
+                    if ($syncRes.RateLimited -or $consecutiveDriveFsFails -ge 2) {
+                        Write-Host ''
+                        Write-Host 'DriveFS sync stalled or Google Drive 750 GB / 24h daily upload cap may be reached. Stopping cleanly to prevent staging pile-up.' -ForegroundColor Yellow
+                        Write-Host 'Re-run Run_Move_Insta360.cmd later (with -DriveFolder "Insata 360") to resume safely.' -ForegroundColor Yellow
+                        $stopForUploadLimit = $true
+                        break
+                    }
                 }
             } else {
                 Write-Host "  FAILED_UPLOAD: $copyErr" -ForegroundColor Red

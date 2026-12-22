@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 import threading
 import time
@@ -56,6 +57,23 @@ def _wait_for_server(server: uvicorn.Server, timeout: float = 10.0) -> None:
         time.sleep(0.05)
 
 
+def _mac_notify(title: str, body: str) -> None:
+    if sys.platform != "darwin":
+        return
+    try:
+        safe_title = title.replace("\\", "\\\\").replace('"', '\\"')
+        safe_body = body.replace("\\", "\\\\").replace('"', '\\"')
+        subprocess.run(
+            ["osascript", "-e", f'display notification "{safe_body}" with title "{safe_title}"'],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+            check=False,
+        )
+    except Exception:
+        pass
+
+
 def parse_args() -> argparse.Namespace:
     default_mode = "app" if IS_FROZEN else "server"
     parser = argparse.ArgumentParser(description="CamUP automatic USB camera backup app.")
@@ -64,7 +82,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--open-browser", action="store_true")
     parser.add_argument("--silent", action="store_true")
-    return parser.parse_args()
+    args, _unknown = parser.parse_known_args()
+    return args
 
 
 def main() -> int:
@@ -128,6 +147,8 @@ def main() -> int:
     def _notify_app(title: str, body: str) -> None:
         if tray_ref:
             tray_ref[0].show_notification(title, body)
+        elif sys.platform == "darwin":
+            _mac_notify(title, body)
 
     desktop = DesktopWindow(
         url=url,
@@ -154,26 +175,31 @@ def main() -> int:
         desktop.quit()
         server.should_exit = True
 
-    tray = TrayController(
-        url=url,
-        on_scan=lambda: app.state.ctx.watcher.force_rescan(notify_arrivals=True),
-        get_auto_enabled=lambda: bool(app.state.ctx.db.get_settings().get("auto_backup_enabled", True)),
-        set_auto_enabled=lambda enabled: app.state.ctx.db.update_settings({"auto_backup_enabled": enabled}),
-        on_quit=_quit_all,
-        on_open=desktop.show_window,
-        get_active_job_count=lambda: app.state.ctx.engine.active_job_count() + app.state.ctx.cloud.active_job_count(),
-    )
-    tray_ref.append(tray)
-    tray_thread = threading.Thread(target=tray.run_blocking, daemon=True, name="camup-tray")
-    tray_thread.start()
+    tray: TrayController | None = None
+    tray_thread: threading.Thread | None = None
+    if sys.platform == "win32":
+        tray = TrayController(
+            url=url,
+            on_scan=lambda: app.state.ctx.watcher.force_rescan(notify_arrivals=True),
+            get_auto_enabled=lambda: bool(app.state.ctx.db.get_settings().get("auto_backup_enabled", True)),
+            set_auto_enabled=lambda enabled: app.state.ctx.db.update_settings({"auto_backup_enabled": enabled}),
+            on_quit=_quit_all,
+            on_open=desktop.show_window,
+            get_active_job_count=lambda: app.state.ctx.engine.active_job_count() + app.state.ctx.cloud.active_job_count(),
+        )
+        tray_ref.append(tray)
+        tray_thread = threading.Thread(target=tray.run_blocking, daemon=True, name="camup-tray")
+        tray_thread.start()
 
     try:
         desktop.run_blocking()
     finally:
         app.state.ctx.shutdown()
-        tray.stop()
+        if tray:
+            tray.stop()
         server.should_exit = True
-        tray_thread.join(timeout=3.0)
+        if tray_thread:
+            tray_thread.join(timeout=3.0)
         server_thread.join(timeout=5.0)
     return 0
 

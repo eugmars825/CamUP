@@ -121,10 +121,35 @@ class ApiTests(unittest.TestCase):
                 pass
 
     def test_startup_command_frozen_and_source(self) -> None:
-        frozen_cmd = get_startup_command(frozen=True, executable=r"C:\Apps\CamUP\CamUP.exe")
+        frozen_cmd = get_startup_command(frozen=True, executable=r"C:\Apps\CamUP\CamUP.exe", platform="win32")
         self.assertTrue(frozen_cmd.endswith('CamUP.exe" --mode app --silent'))
-        source_cmd = get_startup_command(root_dir=Path(r"D:\CamUP"), frozen=False)
+        source_cmd = get_startup_command(root_dir=Path(r"D:\CamUP"), frozen=False, platform="win32")
         self.assertIn("Launch_CamUP_Silent.vbs", source_cmd)
+
+        mac_frozen = get_startup_command(
+            frozen=True,
+            executable="/Applications/CamUP.app/Contents/MacOS/CamUP",
+            platform="darwin",
+        )
+        self.assertEqual(mac_frozen, '"/Applications/CamUP.app/Contents/MacOS/CamUP" --mode app --silent')
+
+    def test_macos_launchagent_autostart_isolated(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            plist = Path(tmp) / "Library" / "LaunchAgents" / "com.camup.agent.plist"
+            status0 = get_autostart_status(plist_path=plist, platform="darwin")
+            self.assertTrue(status0["supported"])
+            self.assertFalse(status0["enabled"])
+            self.assertEqual(status0["platform"], "darwin")
+
+            enabled = set_autostart(True, root_dir=Path(tmp), plist_path=plist, platform="darwin")
+            self.assertTrue(enabled["enabled"])
+            self.assertTrue(plist.is_file())
+            status1 = get_autostart_status(plist_path=plist, platform="darwin")
+            self.assertTrue(status1["enabled"])
+
+            disabled = set_autostart(False, root_dir=Path(tmp), plist_path=plist, platform="darwin")
+            self.assertFalse(disabled["enabled"])
+            self.assertFalse(plist.is_file())
 
     def test_window_show_route_hook(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -263,6 +288,63 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(arrivals), 1)
         self.assertEqual(arrivals[0].volume_serial, "22222222")
         self.assertEqual(arrivals[0].camera_type, "DJI_Action")
+
+    def test_macos_volumes_watcher_arrival_and_swap(self) -> None:
+        from backend.camera_detector import ScanResult
+        from backend.usb_watcher import ConnectedDevice, USBWatcher, mac_drive_id
+
+        arrivals: list[ConnectedDevice] = []
+        removals: list[str] = []
+        watcher = USBWatcher(
+            get_settings=lambda: {},
+            on_camera_arrived=lambda d: arrivals.append(d),
+            on_camera_removed=lambda did: removals.append(did),
+            disabled=False,
+        )
+        vol_path = "/Volumes/INSTA360"
+        expected_id = mac_drive_id(Path(vol_path))
+        scan1 = ScanResult(
+            root_path=vol_path,
+            camera_type="Insta360",
+            device_label="INSTA360",
+            volume_serial="UUID-1111",
+            has_dcim=True,
+            total_files=4,
+            total_bytes=400,
+            proxy_count=1,
+            paired_groups=2,
+        )
+        scan2 = ScanResult(
+            root_path=vol_path,
+            camera_type="DJI_Action",
+            device_label="INSTA360",
+            volume_serial="UUID-2222",
+            has_dcim=True,
+            total_files=2,
+            total_bytes=200,
+            proxy_count=0,
+            paired_groups=1,
+        )
+        with patch("backend.usb_watcher.sys.platform", "darwin"), patch(
+            "backend.usb_watcher._list_candidate_drives", return_value=[(vol_path, "removable")]
+        ), patch("backend.usb_watcher._query_disk_space", return_value=(1000, 2000)), patch(
+            "backend.usb_watcher._detect_mtp_pnp_devices", return_value=[]
+        ):
+            with patch("backend.usb_watcher._query_volume_info", return_value=("INSTA360", "UUID-1111")), patch(
+                "backend.usb_watcher.scan_camera_source", return_value=scan1
+            ):
+                watcher.force_rescan(notify_arrivals=True)
+            self.assertEqual(len(arrivals), 1)
+            self.assertEqual(arrivals[0].drive_id, expected_id)
+            self.assertEqual(removals, [])
+
+            with patch("backend.usb_watcher._query_volume_info", return_value=("INSTA360", "UUID-2222")), patch(
+                "backend.usb_watcher.scan_camera_source", return_value=scan2
+            ):
+                watcher.force_rescan(notify_arrivals=True)
+            self.assertEqual(removals, [expected_id])
+            self.assertEqual(len(arrivals), 2)
+            self.assertEqual(arrivals[1].volume_serial, "UUID-2222")
 
 
 if __name__ == "__main__":

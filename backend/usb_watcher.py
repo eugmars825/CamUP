@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import ctypes
+import hashlib
+import json
+import plistlib
+import re
 import string
+import subprocess
 import sys
 import threading
 import time
@@ -75,7 +80,50 @@ class ConnectedDevice:
         return asdict(self)
 
 
+_MAC_SYSTEM_VOLUMES = {
+    "preboot",
+    "vm",
+    "update",
+    "recovery",
+    "macintosh hd",
+    "macintosh hd - data",
+}
+
+
+def mac_drive_id(vol_path: Path) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9]+", "_", vol_path.name).strip("_").upper()
+    if not cleaned:
+        cleaned = hashlib.sha1(str(vol_path).encode("utf-8")).hexdigest()[:10].upper()
+    return f"VOL_{cleaned[:24]}"
+
+
+def _diskutil_info(vol_path: Path) -> dict[str, Any]:
+    if sys.platform != "darwin":
+        return {}
+    try:
+        proc = subprocess.run(
+            ["diskutil", "info", "-plist", str(vol_path)],
+            capture_output=True,
+            timeout=5,
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout:
+            data = plistlib.loads(proc.stdout)
+            return data if isinstance(data, dict) else {}
+    except (OSError, subprocess.SubprocessError, plistlib.InvalidFileException):
+        pass
+    return {}
+
+
 def _query_volume_info(root: str) -> tuple[str, str]:
+    if sys.platform == "darwin":
+        vol = Path(root)
+        info = _diskutil_info(vol)
+        name = str(info.get("VolumeName") or vol.name or root)
+        uuid = str(info.get("VolumeUUID") or info.get("DiskUUID") or "").strip().upper()
+        if not uuid:
+            uuid = hashlib.sha1(root.encode("utf-8")).hexdigest()[:10].upper()
+        return name, uuid
     if sys.platform != "win32":
         return root, "UNKNOWN"
     try:
@@ -99,6 +147,42 @@ def _query_disk_space(root: str) -> tuple[int | None, int | None]:
 
 
 def _list_candidate_drives() -> list[tuple[str, str]]:
+    if sys.platform == "darwin":
+        volumes_root = Path("/Volumes")
+        if not volumes_root.is_dir():
+            return []
+        candidates: list[tuple[str, str]] = []
+        try:
+            entries = sorted(volumes_root.iterdir(), key=lambda p: p.name.lower())
+        except OSError:
+            return []
+        for vol in entries:
+            if vol.name.startswith(".") or vol.name.lower() in _MAC_SYSTEM_VOLUMES:
+                continue
+            try:
+                if vol.resolve() == Path("/"):
+                    continue
+            except OSError:
+                continue
+            if not vol.is_dir():
+                continue
+            info = _diskutil_info(vol)
+            bus = str(info.get("BusProtocol") or "")
+            virt = str(info.get("VirtualOrPhysical") or "")
+            if bus == "Disk Image" or virt == "Virtual":
+                continue
+            removable = bool(
+                info.get("Removable")
+                or info.get("RemovableMedia")
+                or info.get("Ejectable")
+                or (info.get("Internal") is False)
+            )
+            if removable:
+                candidates.append((str(vol), "removable"))
+            elif (vol / "DCIM").is_dir():
+                candidates.append((str(vol), "fixed_dcim"))
+        return candidates
+
     if sys.platform != "win32":
         return []
     import win32file
@@ -116,7 +200,51 @@ def _list_candidate_drives() -> list[tuple[str, str]]:
     return candidates
 
 
+def _scan_mac_usb_tree(items: list[Any], found: list[dict[str, str]]) -> None:
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        vid_raw = str(item.get("vendor_id") or "").lower()
+        name = str(item.get("_name") or "USB Camera")
+        for vid, (cam_type, guidance) in PNP_VENDORS.items():
+            mac_vid = f"0x{vid.split('_')[1].lower()}"
+            if mac_vid in vid_raw:
+                found.append(
+                    {
+                        "vid": vid,
+                        "camera_type": cam_type,
+                        "name": name,
+                        "guidance": guidance,
+                    }
+                )
+                break
+        children = item.get("_items")
+        if isinstance(children, list):
+            _scan_mac_usb_tree(children, found)
+
+
 def _detect_mtp_pnp_devices() -> list[dict[str, str]]:
+    if sys.platform == "darwin":
+        found: list[dict[str, str]] = []
+        try:
+            proc = subprocess.run(
+                ["system_profiler", "SPUSBDataType", "-json"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=6,
+                check=False,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                payload = json.loads(proc.stdout)
+                items = payload.get("SPUSBDataType")
+                if isinstance(items, list):
+                    _scan_mac_usb_tree(items, found)
+        except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+            return []
+        return found
+
     if sys.platform != "win32":
         return []
     found: list[dict[str, str]] = []
@@ -177,14 +305,18 @@ class USBWatcher:
         self._last_pnp_check = 0.0
 
     def start(self) -> None:
-        if self._disabled or sys.platform != "win32":
+        if self._disabled or sys.platform not in {"win32", "darwin"}:
             return
         self.force_rescan(notify_arrivals=False)
-        msg_thread = threading.Thread(target=self._run_win32_window, daemon=True, name="camup-usb-win32")
+        threads: list[threading.Thread] = []
+        if sys.platform == "win32":
+            msg_thread = threading.Thread(target=self._run_win32_window, daemon=True, name="camup-usb-win32")
+            msg_thread.start()
+            threads.append(msg_thread)
         poll_thread = threading.Thread(target=self._run_reconcile_loop, daemon=True, name="camup-usb-poll")
-        msg_thread.start()
         poll_thread.start()
-        self._threads = [msg_thread, poll_thread]
+        threads.append(poll_thread)
+        self._threads = threads
 
     def stop(self) -> None:
         self._stop_event.set()
@@ -212,7 +344,7 @@ class USBWatcher:
             return len(self._devices)
 
     def force_rescan(self, notify_arrivals: bool = True, skip_busy: bool = False) -> list[dict[str, Any]]:
-        if self._disabled or sys.platform != "win32":
+        if self._disabled or sys.platform not in {"win32", "darwin"}:
             return self.get_connected_devices()
 
         settings = self._get_settings()
@@ -228,7 +360,7 @@ class USBWatcher:
         changed = False
 
         for root, drive_type in candidates:
-            drive_id = root[0].upper()
+            drive_id = mac_drive_id(Path(root)) if sys.platform == "darwin" else root[0].upper()
             label, serial = _query_volume_info(root)
             if skip_busy and self._is_drive_busy and self._is_drive_busy(drive_id):
                 with self._lock:
