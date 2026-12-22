@@ -1,5 +1,7 @@
 # CamUP
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 CamUP is a local Windows desktop application for automatic USB media backup from Insta360, DJI Action, and generic DCIM cameras to Google Drive, other rclone clouds (OneDrive, Dropbox, S3/R2, Backblaze B2, SFTP, WebDAV), and local or NAS folders. It also supports browsing and backing up Insta360+ Cloud libraries through local staging.
 
 ## Screenshots
@@ -49,6 +51,10 @@ CamUP is a local Windows desktop application for automatic USB media backup from
   - `bin/ffmpeg.exe` (optional, also discovered on `PATH` or WinGet for video thumbnails/previews)
 
 ## Quick Start
+
+- **Download the portable Windows build:** grab `CamUP-v0.1.0-windows-x64.zip` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/eugmars825/CamUP/releases/latest), extract, and launch `CamUP\CamUP.exe`.
+
+To run or build from source:
 
 1. Install Python dependencies:
 
@@ -105,6 +111,10 @@ CamUP is a local Windows desktop application for automatic USB media backup from
 - `deploy/`: Prometheus scrape config, alert rules, and Windows packaging notes.
 - `tests/`: Unit, API, preview, Playwright E2E, and compiled EXE verification scripts.
 
-## Third-Party Tools & License
+## License & Third-Party Tools
 
-CamUP is licensed under the [MIT License](LICENSE). Third-party executables (`rclone`, `instapi360`, and `ffmpeg`) are not redistributed in this repository and remain subject to their respective upstream licenses.
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
+Licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE): MIT-style terms for everyone except Anthropic, PBC and its affiliates, crawlers, and training/evaluation pipelines. MITNC-1.0 is source-available, not OSI Open Source.
+
+Third-party executables (`rclone`, `instapi360`, and `ffmpeg`) are not committed to this repository and remain subject to their respective upstream licenses.
