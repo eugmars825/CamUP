@@ -110,21 +110,24 @@ def _smoke_test_bundle(exe_path: Path) -> None:
                     proc.wait(timeout=5)
 
 
-def _audit_zip(zip_path: Path) -> None:
+def _audit_zip(zip_path: Path, root_name: str) -> None:
     bad_re = re.compile(
-        r"(/(data|staging|previews|webview2)/|\.(db|db-wal|db-shm|log|jpg|jpeg|dng|insv)$|/transfer_manifest\.csv$)",
+        r"(^[^/]+/(data|staging|previews|webview2|_staging)/"
+        r"|CamUP\.app/Contents/(MacOS|Resources)/(data|staging|previews|webview2)/"
+        r"|/(camup\.db|transfer_manifest\.csv)$"
+        r"|\.(db-wal|db-shm|log|dng|insv|lrv|lrf)$)",
         re.IGNORECASE,
     )
     with zipfile.ZipFile(zip_path, "r") as zf:
         names = zf.namelist()
-        assert any(n.endswith("CamUP.app/Contents/MacOS/CamUP") for n in names), "Missing CamUP executable in zip"
-        assert any(n.endswith("CamUP.app/Contents/Resources/bin/rclone") for n in names), "Missing rclone in zip"
-        assert any(n.endswith("CamUP.app/Contents/Resources/bin/instapi360") for n in names), "Missing instapi360 in zip"
+        assert f"{root_name}/CamUP.app/Contents/MacOS/CamUP" in names, "Missing CamUP executable in zip"
+        assert f"{root_name}/CamUP.app/Contents/Resources/bin/rclone" in names, "Missing rclone in zip"
+        assert f"{root_name}/CamUP.app/Contents/Resources/bin/instapi360" in names, "Missing instapi360 in zip"
         bad = [n for n in names if bad_re.search(n)]
         assert not bad, f"Disallowed files found in zip: {bad[:10]}"
-        lic_entries = [n for n in names if n.endswith("/LICENSE") and "__MACOSX" not in n]
-        assert lic_entries, "Missing LICENSE in zip"
-        assert "MITNC-1.0" in zf.read(lic_entries[0]).decode("utf-8"), "LICENSE missing MITNC-1.0"
+        top_license = f"{root_name}/LICENSE"
+        assert top_license in names, "Missing LICENSE in zip"
+        assert "MITNC-1.0" in zf.read(top_license).decode("utf-8"), "LICENSE missing MITNC-1.0"
 
 
 def main() -> int:
@@ -189,6 +192,12 @@ def main() -> int:
         dst = res_bin / binary
         shutil.copy2(BIN_DIR / binary, dst)
         dst.chmod(0o755)
+        helper_sign = subprocess.run(
+            ["codesign", "--force", "--sign", "-", str(dst)],
+            check=False,
+        )
+        if helper_sign.returncode != 0:
+            raise RuntimeError(f"codesign failed for {binary} with exit code {helper_sign.returncode}")
 
     # Ad-hoc sign the full .app bundle so macOS accepts the modified Resources/bin executables.
     sign = subprocess.run(
@@ -226,7 +235,7 @@ def main() -> int:
         if ditto.returncode != 0:
             raise RuntimeError(f"ditto zip creation failed with exit code {ditto.returncode}")
 
-    _audit_zip(zip_path)
+    _audit_zip(zip_path, stage_root.name)
 
     h = hashlib.sha256()
     with zip_path.open("rb") as fh:

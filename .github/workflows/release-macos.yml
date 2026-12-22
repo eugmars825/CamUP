@@ -16,11 +16,14 @@ permissions:
 
 jobs:
   build-macos:
+    timeout-minutes: 45
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - runner: macos-latest
             arch: arm64
             rclone_arch: arm64
             instapi_arch: aarch64-apple-darwin

@@ -18,7 +18,7 @@ jobs:
         run: python -B -m unittest discover -s tests -p "test_*.py" -v
 
   macos-tests:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
