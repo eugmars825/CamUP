@@ -1,0 +1,17 @@
+groups:
+  - name: camup_local_alerts
+    rules:
+      - alert: CamUPLatencyHighP95
+        expr: histogram_quantile(0.95, sum(rate(camup_request_duration_seconds_bucket[5m])) by (le)) > 0.3
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: CamUP API p95 latency exceeded 300ms
+      - alert: CamUPServerErrors
+        expr: sum(rate(camup_requests_total{status=~"5.."}[5m])) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: CamUP API returned HTTP 5xx errors

@@ -1,0 +1,40 @@
+# Unrelated local folders & third-party binaries
+vela-browser/
+bin/
+
+# Build & packaging outputs
+dist/
+build/
+build_assets/
+CamUP.spec
+
+# Local runtime data, staging, caches, and manifests
+data/
+_staging/
+transfer_manifest.csv
+*.log
+*.log.*
+*.db
+*.db-wal
+*.db-shm
+*.part
+
+# Frontend dependencies & build output
+frontend/node_modules/
+frontend/dist/
+
+# Python environments & bytecode
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Local agent/workflow state
+.neon-crew/
+.harness2/
+
+# OS metadata
+.DS_Store
+Thumbs.db
