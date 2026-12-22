@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import plistlib
 import shlex
 import sys
@@ -28,8 +29,11 @@ def get_startup_command(
     is_frozen = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
     exe_str = executable or sys.executable
     if plat == "darwin":
+        app_exe = os.environ.get("CAMUP_APP_EXECUTABLE", "").strip()
         if is_frozen:
             return f'"{exe_str}" --mode app --silent'
+        if executable is None and app_exe:
+            return f'"{app_exe}" --mode app --silent'
         return f'"{exe_str}" -m backend.main --mode app --silent'
     if is_frozen:
         exe_path = Path(exe_str).resolve()
@@ -46,6 +50,9 @@ def _mac_program_args(
     exe_str = executable or sys.executable
     if is_frozen:
         return [exe_str, "--mode", "app", "--silent"]
+    app_exe = os.environ.get("CAMUP_APP_EXECUTABLE", "").strip()
+    if executable is None and app_exe:
+        return [app_exe, "--mode", "app", "--silent"]
     return [exe_str, "-m", "backend.main", "--mode", "app", "--silent"]
 
 

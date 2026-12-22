@@ -133,6 +133,10 @@ class ApiTests(unittest.TestCase):
         )
         self.assertEqual(mac_frozen, '"/Applications/CamUP.app/Contents/MacOS/CamUP" --mode app --silent')
 
+        with patch.dict(os.environ, {"CAMUP_APP_EXECUTABLE": "/Applications/CamUP.app/Contents/MacOS/CamUP"}, clear=False):
+            mac_launcher = get_startup_command(frozen=False, platform="darwin")
+            self.assertEqual(mac_launcher, '"/Applications/CamUP.app/Contents/MacOS/CamUP" --mode app --silent')
+
     def test_macos_launchagent_autostart_isolated(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             plist = Path(tmp) / "Library" / "LaunchAgents" / "com.camup.agent.plist"

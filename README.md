@@ -55,7 +55,7 @@ CamUP is a local Windows and macOS desktop application for automatic USB media b
 Download prebuilt releases from [GitHub Releases](https://github.com/eugmars825/CamUP/releases/latest):
 
 - **Windows (`x64`):** extract `CamUP-v0.2.0-windows-x64.zip` and launch `CamUP\CamUP.exe`.
-- **macOS (`arm64` Apple Silicon & `x86_64` Intel):** extract `CamUP-v0.2.0-macos-arm64.zip` or `CamUP-v0.2.0-macos-x86_64.zip`, drag `CamUP.app` into `/Applications`. Because builds are ad-hoc signed without an Apple Developer ID, run `xattr -cr /Applications/CamUP.app` (or Right-Click -> Open) on first launch.
+- **macOS (`arm64` Apple Silicon & `x86_64` Intel):** extract `CamUP-v0.2.0-macos-arm64.zip` or `CamUP-v0.2.0-macos-x86_64.zip`. Each bundle includes native `rclone`, `instapi360`, `uv`, and the prebuilt UI inside `CamUP.app`. Double-click `Install_CamUP.command` (clears quarantine, copies `CamUP.app` into `/Applications`, sets up an isolated Python 3.12 runtime in `~/Library/Application Support/CamUP/venv`, and launches CamUP), or drag `CamUP.app` into `/Applications` and run `xattr -cr /Applications/CamUP.app` before first launch. Subsequent launches run offline.
 
 Verify downloads against the matching `SHA256SUMS-*.txt` file.
 
@@ -122,4 +122,4 @@ To run or build from source:
 
 Licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE): MIT-style terms for everyone except Anthropic, PBC and its affiliates, crawlers, and training/evaluation pipelines. MITNC-1.0 is source-available, not OSI Open Source.
 
-Third-party executables (`rclone`, `instapi360`, and `ffmpeg`) are not committed to this repository and remain subject to their respective upstream licenses.
+Third-party executables (`rclone`, `instapi360`, `uv`, and `ffmpeg`) are not committed to this repository and remain subject to their respective upstream licenses (`rclone`: MIT; `instapi360`: MIT; `uv`: MIT / Apache-2.0).
