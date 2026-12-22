@@ -11,8 +11,6 @@ import time
 import urllib.request
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
-
 ROOT_DIR = Path(__file__).resolve().parent.parent
 TEST_PORT = 18765
 BASE_URL = f"http://127.0.0.1:{TEST_PORT}"
@@ -65,6 +63,8 @@ def run_e2e() -> list[str]:
         )
         try:
             wait_for_server(BASE_URL)
+            from playwright.sync_api import sync_playwright
+
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=True)
                 context = browser.new_context(viewport={"width": 1280, "height": 840})
