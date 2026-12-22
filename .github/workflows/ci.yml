@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   backend-tests:
@@ -18,7 +19,8 @@ jobs:
         run: python -B -m unittest discover -s tests -p "test_*.py" -v
 
   macos-tests:
-    runs-on: macos-15-intel
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

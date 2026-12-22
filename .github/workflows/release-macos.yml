@@ -27,7 +27,7 @@ jobs:
             arch: arm64
             rclone_arch: arm64
             instapi_arch: aarch64-apple-darwin
-          - runner: macos-15-intel
+          - runner: macos-26-intel
             arch: x86_64
             rclone_arch: amd64
             instapi_arch: x86_64-apple-darwin
