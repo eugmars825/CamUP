@@ -23,6 +23,7 @@
 
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
   --surface-base: #131210;
   --surface-elevated: #1c1a17;
   --surface-recessed: #0e0d0b;
@@ -97,6 +98,7 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
   --surface-base: #f5f2ec;
   --surface-elevated: #ffffff;
   --surface-recessed: #ebe7de;
@@ -415,6 +417,7 @@ body,
   font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   line-height: 1.5;
   overflow: hidden;
+  overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -588,6 +591,8 @@ textarea:focus-visible,
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
   z-index: 20;
 }
 
@@ -636,6 +641,15 @@ textarea:focus-visible,
 
 html[data-custom-chrome="true"] .sidebar {
   padding-top: 0;
+}
+
+html[data-mac-titlebar="true"] .sidebar,
+html[data-mac-titlebar="true"] .sidebar.collapsed {
+  padding-top: 38px;
+}
+
+html[data-mac-titlebar="true"] .main-area {
+  padding-top: var(--space-8);
 }
 
 .sidebar-traffic-bar {
@@ -1182,6 +1196,62 @@ html[data-custom-chrome="true"] .sidebar {
   overflow-x: clip;
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
+}
+
+.main-scroll::-webkit-scrollbar,
+.sidebar::-webkit-scrollbar,
+.table-wrap::-webkit-scrollbar,
+.modal-body::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.main-scroll::-webkit-scrollbar-track,
+.main-scroll::-webkit-scrollbar-corner,
+.sidebar::-webkit-scrollbar-track,
+.sidebar::-webkit-scrollbar-corner,
+.table-wrap::-webkit-scrollbar-track,
+.table-wrap::-webkit-scrollbar-corner,
+.modal-body::-webkit-scrollbar-track,
+.modal-body::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.main-scroll::-webkit-scrollbar-thumb,
+.sidebar::-webkit-scrollbar-thumb,
+.table-wrap::-webkit-scrollbar-thumb,
+.modal-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.main-scroll::-webkit-scrollbar-thumb:hover,
+.sidebar::-webkit-scrollbar-thumb:hover,
+.table-wrap::-webkit-scrollbar-thumb:hover,
+.modal-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+[data-theme="light"] .main-scroll::-webkit-scrollbar-thumb,
+[data-theme="light"] .sidebar::-webkit-scrollbar-thumb,
+[data-theme="light"] .table-wrap::-webkit-scrollbar-thumb,
+[data-theme="light"] .modal-body::-webkit-scrollbar-thumb {
+  background: rgba(24, 21, 17, 0.2);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+[data-theme="light"] .main-scroll::-webkit-scrollbar-thumb:hover,
+[data-theme="light"] .sidebar::-webkit-scrollbar-thumb:hover,
+[data-theme="light"] .table-wrap::-webkit-scrollbar-thumb:hover,
+[data-theme="light"] .modal-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(24, 21, 17, 0.34);
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 .window-titlebar {
@@ -2365,6 +2435,14 @@ html[data-custom-chrome="true"] .main-area {
     position: sticky;
     top: 0;
     z-index: 40;
+  }
+
+  html[data-mac-titlebar="true"] .mobile-topbar {
+    padding-left: 84px;
+  }
+
+  html[data-mac-titlebar="true"] .sidebar {
+    padding-top: 38px;
   }
 
   .mobile-topbar .icon-btn,

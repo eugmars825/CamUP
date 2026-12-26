@@ -487,12 +487,35 @@ class DesktopWindow:
                     if theme == "dark"
                     else AppKit.NSAppearanceNameAqua
                 )
+                bg_rgb = (
+                    (19 / 255.0, 18 / 255.0, 16 / 255.0, 1.0)
+                    if theme == "dark"
+                    else (245 / 255.0, 242 / 255.0, 236 / 255.0, 1.0)
+                )
+                full_size_mask = getattr(AppKit, "NSWindowStyleMaskFullSizeContentView", 1 << 15)
+                title_hidden = getattr(AppKit, "NSWindowTitleHidden", 1)
 
                 def _apply_mac_appearance() -> None:
                     app = AppKit.NSApplication.sharedApplication()
                     appearance = AppKit.NSAppearance.appearanceNamed_(appearance_name)
                     if appearance is not None:
                         app.setAppearance_(appearance)
+                    bg_color = AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(*bg_rgb)
+                    for ns_win in app.windows():
+                        try:
+                            if appearance is not None:
+                                ns_win.setAppearance_(appearance)
+                            mask = ns_win.styleMask()
+                            if not (mask & full_size_mask):
+                                ns_win.setStyleMask_(mask | full_size_mask)
+                            ns_win.setTitlebarAppearsTransparent_(True)
+                            ns_win.setTitleVisibility_(title_hidden)
+                            ns_win.setBackgroundColor_(bg_color)
+                            cv = ns_win.contentView()
+                            if cv is not None and hasattr(cv, "setUnderPageBackgroundColor_"):
+                                cv.setUnderPageBackgroundColor_(bg_color)
+                        except Exception:
+                            pass
 
                 AppHelper.callAfter(_apply_mac_appearance)
                 applied = True

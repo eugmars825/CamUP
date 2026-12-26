@@ -132,9 +132,11 @@ export default function App() {
           const val = res.native_backdrop ? "true" : "false";
           document.documentElement.dataset.nativeGlass = val;
           const chromeEnabled = Boolean(res.custom_chrome);
+          const macTitlebar = res.platform === "darwin" && Boolean(res.applied);
           setCustomChrome(chromeEnabled);
           setWindowMaximized(Boolean(res.maximized));
           document.documentElement.dataset.customChrome = chromeEnabled ? "true" : "false";
+          document.documentElement.dataset.macTitlebar = macTitlebar ? "true" : "false";
           try {
             window.localStorage.setItem("camup_native_glass", val);
           } catch {
@@ -146,6 +148,7 @@ export default function App() {
         if (!canceled) {
           document.documentElement.dataset.nativeGlass = "false";
           document.documentElement.dataset.customChrome = "false";
+          document.documentElement.dataset.macTitlebar = "false";
           setCustomChrome(false);
           setWindowMaximized(false);
           try {

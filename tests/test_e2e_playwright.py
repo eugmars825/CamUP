@@ -817,6 +817,60 @@ def run_mocked_custom_chrome_traffic_lights_flow(
     context.close()
 
 
+def run_mocked_macos_titlebar_and_color_scheme_flow(
+    browser: Any,
+    evidence: list[str],
+    console_errors: list[str],
+    page_errors: list[str],
+) -> None:
+    """Verify native macOS unified titlebar inset, zero duplicate traffic lights, and color-scheme."""
+    context = browser.new_context(viewport={"width": 1280, "height": 840})
+    page = context.new_page()
+    page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+    def on_appearance(route: Any) -> None:
+        try:
+            body = json.loads(route.request.post_data or "{}")
+        except Exception:
+            body = {}
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({
+                "applied": True,
+                "native_backdrop": False,
+                "custom_chrome": False,
+                "maximized": False,
+                "platform": "darwin",
+                "theme": body.get("theme", "dark"),
+                "material": body.get("material", "mica"),
+            }),
+        )
+
+    page.route("**/api/window/appearance", on_appearance)
+    page.goto(BASE_URL, wait_until="networkidle")
+    page.wait_for_selector("h1:has-text('Live Dock')")
+    page.wait_for_function("document.documentElement.dataset.macTitlebar === 'true'")
+
+    assert page.evaluate("document.documentElement.dataset.customChrome") == "false"
+    assert page.locator(".window-traffic-lights").count() == 0, "macOS must not render duplicate custom traffic lights"
+
+    pad_top = page.evaluate("parseFloat(getComputedStyle(document.querySelector('.sidebar')).paddingTop)")
+    assert pad_top >= 38, f"Expected macOS sidebar top inset >= 38px, got {pad_top}px"
+
+    dark_scheme = page.evaluate("getComputedStyle(document.documentElement).colorScheme")
+    assert "dark" in dark_scheme, f"Expected dark color-scheme in Darkroom mode, got {dark_scheme!r}"
+
+    page.get_by_role("button", name="Switch to Daylight light theme").click()
+    page.wait_for_function("document.documentElement.dataset.theme === 'light'")
+    light_scheme = page.evaluate("getComputedStyle(document.documentElement).colorScheme")
+    assert "light" in light_scheme, f"Expected light color-scheme in Daylight mode, got {light_scheme!r}"
+
+    evidence.append("macOS unified titlebar & color-scheme -> data-mac-titlebar=true, 0 duplicate dots, paddingTop>=38px, dark/light color-scheme pass")
+    context.close()
+
+
 def run_e2e(screenshot_dir: Path | None = None) -> list[str]:
     evidence: list[str] = []
     console_errors: list[str] = []
@@ -1282,6 +1336,9 @@ def run_e2e(screenshot_dir: Path | None = None) -> list[str]:
 
                 # Pass 4: Route-mocked custom chrome macOS traffic-light controls.
                 run_mocked_custom_chrome_traffic_lights_flow(browser, evidence, console_errors, page_errors)
+
+                # Pass 5: Route-mocked native macOS unified titlebar & WKWebView color-scheme.
+                run_mocked_macos_titlebar_and_color_scheme_flow(browser, evidence, console_errors, page_errors)
 
                 browser.close()
 

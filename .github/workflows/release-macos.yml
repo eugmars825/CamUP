@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-latest
+          - runner: macos-15
             arch: arm64
             rclone_arch: arm64
             instapi_arch: aarch64-apple-darwin
