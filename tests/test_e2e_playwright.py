@@ -743,6 +743,80 @@ def run_mocked_hardware_and_cloud_flow(
     context.close()
 
 
+def run_mocked_custom_chrome_traffic_lights_flow(
+    browser: Any,
+    evidence: list[str],
+    console_errors: list[str],
+    page_errors: list[str],
+) -> None:
+    """Verify macOS-style traffic-light controls when native custom_chrome is active."""
+    context = browser.new_context(viewport={"width": 1280, "height": 840})
+    page = context.new_page()
+    page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+    control_actions: list[str] = []
+
+    def on_appearance(route: Any) -> None:
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"ok": True, "native_backdrop": True, "custom_chrome": True, "maximized": False}),
+        )
+
+    def on_control(route: Any) -> None:
+        try:
+            body = json.loads(route.request.post_data or "{}")
+        except Exception:
+            body = {}
+        action = str(body.get("action") or "")
+        control_actions.append(action)
+        maximized = action == "toggle_maximize"
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"ok": True, "maximized": maximized}),
+        )
+
+    page.route("**/api/window/appearance", on_appearance)
+    page.route("**/api/window/control", on_control)
+
+    page.goto(BASE_URL, wait_until="networkidle")
+    page.wait_for_selector(".sidebar-traffic-bar .window-traffic-lights")
+
+    assert page.locator(".window-btn, .window-controls").count() == 0, "Old Windows caption controls should be removed"
+
+    close_btn = page.locator(".sidebar-traffic-bar .traffic-close")
+    min_btn = page.locator(".sidebar-traffic-bar .traffic-minimize")
+    max_btn = page.locator(".sidebar-traffic-bar .traffic-maximize")
+    close_box = close_btn.bounding_box()
+    min_box = min_btn.bounding_box()
+    max_box = max_btn.bounding_box()
+    assert close_box and min_box and max_box, "All 3 traffic-light dots must be visible"
+    assert close_box["x"] < min_box["x"] < max_box["x"], "Traffic lights must be ordered red, yellow, green"
+    assert close_btn.get_attribute("aria-label") == "Hide window to tray"
+    assert min_btn.get_attribute("aria-label") == "Minimize window"
+    assert max_btn.get_attribute("aria-label") == "Maximize window"
+
+    close_btn.click()
+    min_btn.click()
+    max_btn.click()
+    page.wait_for_timeout(150)
+    assert control_actions == ["close", "minimize", "toggle_maximize"], control_actions
+    assert max_btn.get_attribute("aria-label") == "Restore window"
+
+    page.get_by_role("button", name="Collapse sidebar").click()
+    page.wait_for_timeout(220)
+    sb_box = page.locator(".sidebar").bounding_box()
+    assert sb_box is not None
+    for btn in (close_btn, min_btn, max_btn):
+        b = btn.bounding_box()
+        assert b is not None and b["x"] >= sb_box["x"] and b["x"] + b["width"] <= sb_box["x"] + sb_box["width"]
+
+    evidence.append("Custom chrome traffic lights -> red/yellow/green order, actions, restore label, collapsed fit pass")
+    context.close()
+
+
 def run_e2e(screenshot_dir: Path | None = None) -> list[str]:
     evidence: list[str] = []
     console_errors: list[str] = []
@@ -1205,6 +1279,9 @@ def run_e2e(screenshot_dir: Path | None = None) -> list[str]:
 
                 # Pass 3: Route-mocked mounted USB card, Cloud clips/preview/transfer, and Autostart switch.
                 run_mocked_hardware_and_cloud_flow(browser, evidence, console_errors, page_errors)
+
+                # Pass 4: Route-mocked custom chrome macOS traffic-light controls.
+                run_mocked_custom_chrome_traffic_lights_flow(browser, evidence, console_errors, page_errors)
 
                 browser.close()
 

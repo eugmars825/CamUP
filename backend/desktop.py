@@ -480,19 +480,22 @@ class DesktopWindow:
             applied = False
             try:
                 import AppKit
+                from PyObjCTools import AppHelper
 
-                app = AppKit.NSApplication.sharedApplication()
                 appearance_name = (
                     AppKit.NSAppearanceNameDarkAqua
                     if theme == "dark"
                     else AppKit.NSAppearanceNameAqua
                 )
-                appearance = AppKit.NSAppearance.appearanceNamed_(appearance_name)
-                if appearance is not None:
-                    app.setAppearance_(appearance)
-                    for ns_win in app.windows():
-                        ns_win.setOpaque_(material == "solid")
-                    applied = True
+
+                def _apply_mac_appearance() -> None:
+                    app = AppKit.NSApplication.sharedApplication()
+                    appearance = AppKit.NSAppearance.appearanceNamed_(appearance_name)
+                    if appearance is not None:
+                        app.setAppearance_(appearance)
+
+                AppHelper.callAfter(_apply_mac_appearance)
+                applied = True
             except Exception:
                 applied = False
             return {
@@ -602,8 +605,11 @@ class DesktopWindow:
             elif sys.platform == "darwin":
                 try:
                     import AppKit
+                    from PyObjCTools import AppHelper
 
-                    AppKit.NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+                    AppHelper.callAfter(
+                        lambda: AppKit.NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+                    )
                 except Exception:
                     pass
             return True

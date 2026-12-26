@@ -12,6 +12,10 @@ import {
   IconSidebarToggle,
   IconSun,
   IconTarget,
+  IconTrafficClose,
+  IconTrafficMaximize,
+  IconTrafficMinimize,
+  IconTrafficRestore,
 } from "./Icons";
 import { MaterialMenu } from "./MaterialMenu";
 
@@ -34,8 +38,11 @@ interface SidebarProps {
   deviceCount: number;
   destinationCount: number;
   customChrome?: boolean;
+  windowMaximized?: boolean;
   onStartWindowDrag?: () => void;
   onToggleMaximize?: () => void;
+  onMinimizeWindow?: () => void;
+  onCloseWindow?: () => void;
 }
 
 const MIN_SIDEBAR_WIDTH = 180;
@@ -73,8 +80,11 @@ export function Sidebar({
   deviceCount,
   destinationCount,
   customChrome = false,
+  windowMaximized = false,
   onStartWindowDrag,
   onToggleMaximize,
+  onMinimizeWindow,
+  onCloseWindow,
 }: SidebarProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -180,17 +190,52 @@ export function Sidebar({
 
   const sidebarStyle = !collapsed && !mobileOpen ? ({ "--sidebar-width": `${width}px` } as CSSProperties) : undefined;
 
+  const renderTrafficLights = () => (
+    <div className="window-traffic-lights" role="group" aria-label="Window controls">
+      <button
+        type="button"
+        className="traffic-dot traffic-close"
+        aria-label="Hide window to tray"
+        title="Hide to tray"
+        onClick={onCloseWindow}
+      >
+        <IconTrafficClose />
+      </button>
+      <button
+        type="button"
+        className="traffic-dot traffic-minimize"
+        aria-label="Minimize window"
+        title="Minimize"
+        onClick={onMinimizeWindow}
+      >
+        <IconTrafficMinimize />
+      </button>
+      <button
+        type="button"
+        className="traffic-dot traffic-maximize"
+        aria-label={windowMaximized ? "Restore window" : "Maximize window"}
+        title={windowMaximized ? "Restore" : "Maximize"}
+        onClick={onToggleMaximize}
+      >
+        {windowMaximized ? <IconTrafficRestore /> : <IconTrafficMaximize />}
+      </button>
+    </div>
+  );
+
   return (
     <>
       <header className="mobile-topbar">
-        <div className="brand-lockup">
-          <span className="brand-badge">
-            <BrandMark />
-          </span>
-          <span className="brand-copy">
-            <span className="brand-name">CamUP</span>
-            <span className="brand-tagline">Auto camera backup</span>
-          </span>
+        <div className="mobile-topbar-left">
+          {customChrome ? renderTrafficLights() : null}
+          <div className="brand-lockup">
+            <span className="brand-badge">
+              <BrandMark />
+            </span>
+            <span className="brand-copy">
+              <span className="brand-name">CamUP</span>
+              <span className="brand-tagline">Auto camera backup</span>
+            </span>
+          </div>
         </div>
         <button
           ref={triggerRef}
@@ -219,6 +264,15 @@ export function Sidebar({
         style={sidebarStyle}
         aria-label="Primary navigation"
       >
+        {customChrome ? (
+          <div
+            className="sidebar-traffic-bar"
+            onPointerDown={handleHeaderPointerDown}
+            onDoubleClick={handleHeaderDoubleClick}
+          >
+            {renderTrafficLights()}
+          </div>
+        ) : null}
         <div
           className={`sidebar-header${customChrome ? " draggable" : ""}`}
           onPointerDown={handleHeaderPointerDown}

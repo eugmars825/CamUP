@@ -1,12 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { api } from "./api";
-import {
-  IconAlert,
-  IconWinClose,
-  IconWinMaximize,
-  IconWinMinimize,
-  IconWinRestore,
-} from "./components/Icons";
+import { IconAlert } from "./components/Icons";
 import { Sidebar } from "./components/Sidebar";
 import { ToastStack } from "./components/ToastStack";
 import type {
@@ -417,8 +411,11 @@ export default function App() {
         deviceCount={appState?.devices.length || 0}
         destinationCount={appState?.destinations.length || 0}
         customChrome={customChrome}
+        windowMaximized={windowMaximized}
         onStartWindowDrag={handleStartWindowDrag}
         onToggleMaximize={handleToggleMaximize}
+        onMinimizeWindow={handleMinimizeWindow}
+        onCloseWindow={handleCloseWindow}
       />
 
       <div className="main-scroll" ref={mainScrollRef}>
@@ -429,32 +426,6 @@ export default function App() {
               onPointerDown={handleTitlebarPointerDown}
               onDoubleClick={handleToggleMaximize}
             />
-            <div className="window-controls">
-              <button
-                type="button"
-                className="window-btn"
-                aria-label="Minimize window"
-                onClick={handleMinimizeWindow}
-              >
-                <IconWinMinimize />
-              </button>
-              <button
-                type="button"
-                className="window-btn"
-                aria-label={windowMaximized ? "Restore window" : "Maximize window"}
-                onClick={handleToggleMaximize}
-              >
-                {windowMaximized ? <IconWinRestore /> : <IconWinMaximize />}
-              </button>
-              <button
-                type="button"
-                className="window-btn window-btn-close"
-                aria-label="Hide window to tray"
-                onClick={handleCloseWindow}
-              >
-                <IconWinClose />
-              </button>
-            </div>
           </div>
         ) : null}
         <main id="main-content" tabIndex={-1} className="main-area">

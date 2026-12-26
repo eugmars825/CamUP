@@ -271,35 +271,34 @@ export function IconChevronDown({ className }: IconProps) {
   );
 }
 
-export function IconWinMinimize() {
+export function IconTrafficClose() {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
-      <path d="M3.5 8.5h9" />
+    <svg width="8" height="8" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" aria-hidden="true">
+      <path d="M2.4 2.4l5.2 5.2M7.6 2.4l-5.2 5.2" />
     </svg>
   );
 }
 
-export function IconWinMaximize() {
+export function IconTrafficMinimize() {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3.5" y="3.5" width="9" height="9" rx="1.2" />
+    <svg width="8" height="8" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" aria-hidden="true">
+      <path d="M2 5h6" />
     </svg>
   );
 }
 
-export function IconWinRestore() {
+export function IconTrafficMaximize() {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="5.2" width="7.5" height="7.5" rx="1" />
-      <path d="M5.8 5.2V3.9a1 1 0 0 1 1-1h5.2a1 1 0 0 1 1 1v5.2a1 1 0 0 1-1 1h-1.3" />
+    <svg width="8" height="8" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.2 7.8L7.8 2.2M4.4 2.2h3.4v3.4M5.6 7.8H2.2V4.4" />
     </svg>
   );
 }
 
-export function IconWinClose() {
+export function IconTrafficRestore() {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
-      <path d="M4 4l8 8M12 4l-8 8" />
+    <svg width="8" height="8" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 8l2.5-2.5M4.5 8V5.5H2M8 2L5.5 4.5M5.5 2v2.5H8" />
     </svg>
   );
 }

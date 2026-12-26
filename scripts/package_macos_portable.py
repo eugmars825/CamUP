@@ -238,6 +238,46 @@ fi
     return script.replace("\r\n", "\n").replace("\r", "\n").encode("utf-8")
 
 
+def build_crossmac_main_py() -> bytes:
+    script = '''"""Compatibility launcher for CrossMac generic-python bottles and standalone runs."""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+
+RES_DIR = Path(__file__).resolve().parent
+if str(RES_DIR) not in sys.path:
+    sys.path.insert(0, str(RES_DIR))
+
+
+def _ensure_dependencies() -> None:
+    if importlib.util.find_spec("fastapi") and importlib.util.find_spec("uvicorn"):
+        return
+    req = RES_DIR / "requirements.txt"
+    if req.is_file():
+        subprocess.run(
+            [sys.executable, "-m", "pip", "install", "-r", str(req)],
+            cwd=str(RES_DIR),
+            check=True,
+        )
+
+
+def main() -> int:
+    _ensure_dependencies()
+    import camup_entry
+
+    return int(camup_entry.main() or 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+'''
+    return script.replace("\r\n", "\n").replace("\r", "\n").encode("utf-8")
+
+
 def build_install_command() -> bytes:
     script = """#!/bin/bash
 set -euo pipefail
@@ -363,6 +403,7 @@ def audit_macos_zip(zip_path: Path, root_name: str, arch: str) -> None:
         f"{root_name}/CamUP.app/Contents/MacOS/CamUP",
         f"{root_name}/CamUP.app/Contents/Resources/camup.icns",
         f"{root_name}/CamUP.app/Contents/Resources/camup_entry.py",
+        f"{root_name}/CamUP.app/Contents/Resources/main.py",
         f"{root_name}/CamUP.app/Contents/Resources/requirements.txt",
         f"{root_name}/CamUP.app/Contents/Resources/frontend/dist/index.html",
         f"{root_name}/CamUP.app/Contents/Resources/bin/rclone",
@@ -459,6 +500,7 @@ def build_package(
         _write_zip_bytes(zf, f"{app_root}/MacOS/CamUP", build_launcher_script(tag), 0o755)
         _write_zip_bytes(zf, f"{res_root}/camup.icns", icns_bytes, 0o644)
         _write_zip_bytes(zf, f"{res_root}/camup_entry.py", (root_dir / "camup_entry.py").read_bytes(), 0o644)
+        _write_zip_bytes(zf, f"{res_root}/main.py", build_crossmac_main_py(), 0o644)
         _write_zip_bytes(zf, f"{res_root}/requirements.txt", (root_dir / "requirements.txt").read_bytes(), 0o644)
 
         backend_dir = root_dir / "backend"

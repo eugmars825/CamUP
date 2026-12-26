@@ -104,6 +104,7 @@ jobs:
             gh release create "${TAG}" --title "CamUP ${TAG}" --notes "Automated release assets for CamUP ${TAG}." || true
           fi
           gh release upload "${TAG}" \
+            "release_out/CamUP-${TAG}-macos-${ARCH}.dmg" \
             "release_out/CamUP-${TAG}-macos-${ARCH}.zip" \
             "release_out/SHA256SUMS-macos-${ARCH}.txt" \
             --clobber

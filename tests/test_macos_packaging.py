@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import plistlib
 import struct
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 
+from build_mac import _format_sha256sums, _patch_info_plist
 from scripts.package_macos_portable import (
     FAT_MAGIC_BE,
     MACHO_64_LE,
@@ -88,6 +90,40 @@ class MacOSPackagingTests(unittest.TestCase):
                     installer = zf.read(f"CamUP-v0.2.0-macos-{arch}/Install_CamUP.command")
                     self.assertNotIn(b"\r", installer)
                     self.assertIn(b"xattr -cr", installer)
+
+    def test_patch_info_plist_and_format_sha256sums(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app_bundle = Path(tmp) / "CamUP.app"
+            contents = app_bundle / "Contents"
+            contents.mkdir(parents=True)
+            plist_path = contents / "Info.plist"
+            with plist_path.open("wb") as fh:
+                plistlib.dump({"CFBundleIdentifier": "com.eugmars825.camup"}, fh, fmt=plistlib.FMT_XML)
+
+            updated = _patch_info_plist(app_bundle, "v0.3.0")
+            self.assertEqual(updated["CFBundleShortVersionString"], "0.3.0")
+            self.assertEqual(updated["CFBundleVersion"], "0.3.0")
+            self.assertEqual(updated["CFBundleDisplayName"], "CamUP")
+            self.assertEqual(updated["CFBundleName"], "CamUP")
+            self.assertEqual(updated["LSMinimumSystemVersion"], "12.0")
+            self.assertIs(updated["NSHighResolutionCapable"], True)
+
+            with plist_path.open("rb") as fh:
+                reloaded = plistlib.load(fh)
+            self.assertEqual(reloaded["CFBundleIdentifier"], "com.eugmars825.camup")
+            self.assertEqual(reloaded["CFBundleShortVersionString"], "0.3.0")
+            self.assertEqual(reloaded["CFBundleVersion"], "0.3.0")
+            self.assertIs(reloaded["NSHighResolutionCapable"], True)
+
+        sums = _format_sha256sums([
+            ("a" * 64, "CamUP-v0.3.0-macos-x86_64.dmg"),
+            ("b" * 64, "CamUP-v0.3.0-macos-x86_64.zip"),
+        ])
+        self.assertEqual(
+            sums,
+            f"{'a' * 64}  CamUP-v0.3.0-macos-x86_64.dmg\n"
+            f"{'b' * 64}  CamUP-v0.3.0-macos-x86_64.zip\n",
+        )
 
 
 if __name__ == "__main__":

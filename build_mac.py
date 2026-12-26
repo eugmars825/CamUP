@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import platform
+import plistlib
 import re
 import shutil
 import subprocess
@@ -48,6 +49,8 @@ HIDDEN_IMPORTS = [
     "Foundation",
     "AppKit",
     "WebKit",
+    "PyObjCTools",
+    "PyObjCTools.AppHelper",
     "backend.desktop",
     "backend.preview_service",
 ]
@@ -108,6 +111,137 @@ def _smoke_test_bundle(exe_path: Path) -> None:
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait(timeout=5)
+
+
+def _patch_info_plist(app_bundle: Path, version_tag: str) -> dict[str, object]:
+    plist_path = app_bundle / "Contents" / "Info.plist"
+    with plist_path.open("rb") as fh:
+        data = plistlib.load(fh)
+    short_ver = version_tag.lstrip("v").strip() or "0.0.0"
+    data["CFBundleShortVersionString"] = short_ver
+    data["CFBundleVersion"] = short_ver
+    data["CFBundleDisplayName"] = "CamUP"
+    data["CFBundleName"] = "CamUP"
+    data["LSMinimumSystemVersion"] = "12.0"
+    data["NSHighResolutionCapable"] = True
+    with plist_path.open("wb") as fh:
+        plistlib.dump(data, fh, fmt=plistlib.FMT_XML)
+    return data
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _format_sha256sums(entries: list[tuple[str, str]]) -> str:
+    return "".join(f"{digest}  {filename}\n" for digest, filename in entries)
+
+
+def _create_dmg(app_bundle: Path, dmg_path: Path, root_dir: Path, vol_name: str = "CamUP") -> None:
+    if dmg_path.exists():
+        dmg_path.unlink()
+    with tempfile.TemporaryDirectory() as stage_tmp:
+        stage_dir = Path(stage_tmp)
+        shutil.copytree(app_bundle, stage_dir / "CamUP.app", symlinks=True)
+        os.symlink("/Applications", stage_dir / "Applications")
+        shutil.copy2(root_dir / "LICENSE", stage_dir / "LICENSE")
+        shutil.copy2(root_dir / "README.md", stage_dir / "README.md")
+
+        cmd = [
+            "hdiutil",
+            "create",
+            "-volname",
+            vol_name,
+            "-srcfolder",
+            str(stage_dir),
+            "-ov",
+            "-format",
+            "UDZO",
+            "-imagekey",
+            "zlib-level=9",
+            str(dmg_path),
+        ]
+        last_err = ""
+        for attempt in range(1, 4):
+            proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            if proc.returncode == 0 and dmg_path.is_file() and dmg_path.stat().st_size > 0:
+                return
+            last_err = (proc.stderr or proc.stdout or f"exit code {proc.returncode}").strip()
+            if attempt < 3:
+                print(f"hdiutil create attempt {attempt} failed ({last_err}); retrying in 3s...")
+                time.sleep(3)
+        raise RuntimeError(f"hdiutil create failed after 3 attempts: {last_err}")
+
+
+def _audit_dmg(dmg_path: Path) -> None:
+    assert dmg_path.is_file() and dmg_path.stat().st_size > 0, f"Missing or empty DMG: {dmg_path}"
+    verify = subprocess.run(
+        ["hdiutil", "verify", str(dmg_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if verify.returncode != 0:
+        raise RuntimeError(
+            f"hdiutil verify failed for {dmg_path}: "
+            f"{(verify.stderr or verify.stdout or f'exit code {verify.returncode}').strip()}"
+        )
+
+    bad_dir_names = {"data", "staging", "previews", "webview2"}
+    bad_file_names = {"camup.db"}
+    bad_suffixes = (".log", ".db-wal", ".db-shm")
+
+    with tempfile.TemporaryDirectory() as mnt_tmp:
+        mnt = Path(mnt_tmp)
+        attach = subprocess.run(
+            ["hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", str(mnt), str(dmg_path)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if attach.returncode != 0:
+            raise RuntimeError(
+                f"hdiutil attach failed for {dmg_path}: "
+                f"{(attach.stderr or attach.stdout or f'exit code {attach.returncode}').strip()}"
+            )
+        try:
+            assert (mnt / "CamUP.app" / "Contents" / "MacOS" / "CamUP").is_file(), "Missing CamUP executable in DMG"
+            assert (mnt / "CamUP.app" / "Contents" / "Resources" / "bin" / "rclone").is_file(), "Missing rclone in DMG"
+            assert (
+                mnt / "CamUP.app" / "Contents" / "Resources" / "bin" / "instapi360"
+            ).is_file(), "Missing instapi360 in DMG"
+            apps_link = mnt / "Applications"
+            assert apps_link.is_symlink() and os.readlink(apps_link) == "/Applications", (
+                "Missing or invalid /Applications symlink in DMG"
+            )
+            license_text = (mnt / "LICENSE").read_text(encoding="utf-8")
+            assert "MITNC-1.0" in license_text, "LICENSE in DMG missing MITNC-1.0"
+
+            bad_hits: list[str] = []
+            for walk_root, dir_names, file_names in os.walk(mnt / "CamUP.app"):
+                rel_root = Path(walk_root).relative_to(mnt)
+                for dname in dir_names:
+                    if dname.lower() in bad_dir_names:
+                        bad_hits.append(str(rel_root / dname))
+                for fname in file_names:
+                    lower = fname.lower()
+                    if lower in bad_file_names or lower.endswith(bad_suffixes):
+                        bad_hits.append(str(rel_root / fname))
+            assert not bad_hits, f"Disallowed runtime artifacts found in DMG: {bad_hits[:10]}"
+        finally:
+            detach = subprocess.run(
+                ["hdiutil", "detach", str(mnt), "-force"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if detach.returncode != 0:
+                time.sleep(2)
+                subprocess.run(["hdiutil", "detach", str(mnt), "-force"], check=False)
 
 
 def _audit_zip(zip_path: Path, root_name: str) -> None:
@@ -199,6 +333,8 @@ def main() -> int:
         if helper_sign.returncode != 0:
             raise RuntimeError(f"codesign failed for {binary} with exit code {helper_sign.returncode}")
 
+    _patch_info_plist(APP_BUNDLE, tag)
+
     # Ad-hoc sign the full .app bundle so macOS accepts the modified Resources/bin executables.
     sign = subprocess.run(
         ["codesign", "--force", "--deep", "--sign", "-", str(APP_BUNDLE)],
@@ -237,15 +373,23 @@ def main() -> int:
 
     _audit_zip(zip_path, stage_root.name)
 
-    h = hashlib.sha256()
-    with zip_path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-            h.update(chunk)
-    digest = h.hexdigest()
-    sums_path.write_text(f"{digest}  {zip_name}\n", encoding="utf-8")
-    size_mb = zip_path.stat().st_size / (1024 * 1024)
-    print(f"Built macOS release archive: {zip_path} ({size_mb:.2f} MB)")
-    print(f"SHA256: {digest}")
+    dmg_name = f"CamUP-{tag}-macos-{arch}.dmg"
+    dmg_path = out_dir / dmg_name
+    _create_dmg(APP_BUNDLE, dmg_path, ROOT_DIR, vol_name="CamUP")
+    _audit_dmg(dmg_path)
+
+    dmg_digest = _sha256_file(dmg_path)
+    zip_digest = _sha256_file(zip_path)
+    sums_path.write_text(
+        _format_sha256sums([(dmg_digest, dmg_name), (zip_digest, zip_name)]),
+        encoding="utf-8",
+    )
+    dmg_mb = dmg_path.stat().st_size / (1024 * 1024)
+    zip_mb = zip_path.stat().st_size / (1024 * 1024)
+    print(f"Built macOS DMG installer: {dmg_path} ({dmg_mb:.2f} MB)")
+    print(f"SHA256 (DMG): {dmg_digest}")
+    print(f"Built macOS release archive: {zip_path} ({zip_mb:.2f} MB)")
+    print(f"SHA256 (ZIP): {zip_digest}")
     return 0
 
 
