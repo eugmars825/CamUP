@@ -760,7 +760,7 @@
   width: 100%;
   height: auto;
   aspect-ratio: 1360 / 900;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 
@@ -1053,7 +1053,7 @@
 .detail-media {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 1360 / 900;
   padding: 0;
   border: 1px solid var(--hairline);
   border-radius: 2px;
@@ -1069,23 +1069,9 @@
 .detail-crop {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  transform: scale(1.26);
-}
-
-.crop-dock {
-  object-position: 12% 14%;
-  transform-origin: 8% 12%;
-}
-
-.crop-rules {
-  object-position: 86% 18%;
-  transform-origin: 88% 18%;
-}
-
-.crop-dest {
-  object-position: 50% 18%;
-  transform-origin: 50% 18%;
+  object-fit: contain;
+  display: block;
+  transform: none;
 }
 
 .detail-meta {
