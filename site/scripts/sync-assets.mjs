@@ -22,4 +22,8 @@ for (const name of files) {
   if (!fs.existsSync(src)) throw new Error(`Missing asset: ${src}`);
   fs.copyFileSync(src, path.join(outDir, name));
 }
-console.log(`Synced ${files.length} CamUP screenshots`);
+
+const iconSrc = path.join(repoRoot, "docs", "icon.svg");
+if (!fs.existsSync(iconSrc)) throw new Error(`Missing icon: ${iconSrc}`);
+fs.copyFileSync(iconSrc, path.join(siteRoot, "public", "favicon.svg"));
+console.log(`Synced ${files.length} CamUP screenshots and favicon.svg`);

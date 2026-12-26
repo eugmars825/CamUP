@@ -27,10 +27,12 @@ export function PauseIcon({ size = 16 }: IconProps) {
 
 export function CameraDockIcon({ size = 20 }: IconProps) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="4" y="4" width="16" height="16" rx="3" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="17" cy="7" r="1" fill="currentColor" stroke="none" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M3.5 8.5V5A1.5 1.5 0 0 1 5 3.5H8.5" stroke="#f5f1ea" strokeWidth="2.1" strokeLinecap="square" />
+      <path d="M15.5 3.5H19A1.5 1.5 0 0 1 20.5 5V8.5" stroke="#f5f1ea" strokeWidth="2.1" strokeLinecap="square" />
+      <path d="M20.5 15.5V19a1.5 1.5 0 0 1-1.5 1.5H15.5" stroke="#f5f1ea" strokeWidth="2.1" strokeLinecap="square" />
+      <path d="M8.5 20.5H5A1.5 1.5 0 0 1 3.5 19V15.5" stroke="#f5f1ea" strokeWidth="2.1" strokeLinecap="square" />
+      <circle cx="12" cy="12" r="4.3" fill="#f08833" />
     </svg>
   );
 }

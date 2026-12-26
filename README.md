@@ -1,6 +1,13 @@
-# CamUP
-
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+<div align="center">
+  <img src="docs/icon.svg" alt="CamUP" width="96" height="96" />
+  <h1>CamUP</h1>
+  <p>Automatic USB and cloud backup desktop app for Insta360, DJI Action, and generic DCIM cameras.</p>
+  <p>
+    <a href="https://github.com/eugmars825/CamUP/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/Release-v0.3.0-e07a2e.svg" alt="Release v0.3.0" /></a>
+    <a href="https://eugmars825.github.io/CamUP/"><img src="https://img.shields.io/badge/Website-CamUP-2b2620.svg" alt="Website" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red.svg" alt="License: MITNC-1.0" /></a>
+  </p>
+</div>
 
 CamUP is a local Windows and macOS desktop application for automatic USB media backup from Insta360, DJI Action, and generic DCIM cameras to Google Drive, other rclone clouds (OneDrive, Dropbox, S3/R2, Backblaze B2, SFTP, WebDAV), and local or NAS folders. It also supports browsing and backing up Insta360+ Cloud libraries through local staging.
 
