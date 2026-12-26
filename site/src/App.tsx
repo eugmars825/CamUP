@@ -309,6 +309,7 @@ export function App() {
 
       <header id="top" className="hero-shell">
         <div className="hero-card">
+          <span className="hero-backdrop" aria-hidden="true" />
           <nav className="hero-nav" aria-label="Primary navigation">
             <a href="#top" className="brand-link">
               <span className="brand-icon-box"><CameraDockIcon size={18} /></span>

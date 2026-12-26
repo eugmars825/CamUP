@@ -5,13 +5,18 @@
 }
 
 .site-ambient {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: var(--ambient-bg);
+  background-image: var(--ambient-bg);
+  background-size: cover;
+  background-position: center bottom;
+  background-repeat: no-repeat;
   opacity: var(--ambient-opacity);
-  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  filter: var(--ambient-filter);
+  transform: scale(var(--ambient-scale));
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease, transform 220ms ease;
 }
 
 .zz-container {
@@ -146,14 +151,51 @@
 
 .hero-card {
   position: relative;
+  isolation: isolate;
   border-radius: 24px;
   border: 1px solid var(--border-strong);
-  background: var(--hero-card-bg);
+  background: var(--surface-panel);
   backdrop-filter: var(--glass-filter);
   -webkit-backdrop-filter: var(--glass-filter);
   box-shadow: var(--glass-highlight), var(--shadow-elevated);
   display: flex;
   flex-direction: column;
+}
+
+.hero-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hero-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--skyline-image);
+  background-size: cover;
+  background-position: center 68%;
+  background-repeat: no-repeat;
+  filter: var(--card-skyline-filter);
+  transform: scale(var(--card-skyline-scale));
+  opacity: var(--card-skyline-opacity);
+  transition: filter 220ms ease, transform 220ms ease, opacity 220ms ease;
+}
+
+.hero-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--hero-card-bg);
+}
+
+.hero-text,
+.hero-stage-clip {
+  position: relative;
+  z-index: 1;
 }
 
 .hero-nav {
@@ -549,13 +591,41 @@
 }
 
 .stage-dusk {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   border-radius: 24px;
   border: 1px solid var(--border-strong);
-  background: var(--stage-dusk-bg);
+  background: var(--surface-panel);
   backdrop-filter: var(--glass-filter);
   -webkit-backdrop-filter: var(--glass-filter);
   box-shadow: var(--glass-highlight), var(--shadow-elevated);
   padding: 28px 32px 24px;
+}
+
+.stage-dusk::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image: var(--skyline-image);
+  background-size: cover;
+  background-position: center 72%;
+  background-repeat: no-repeat;
+  filter: var(--card-skyline-filter);
+  transform: scale(var(--card-skyline-scale));
+  opacity: var(--card-skyline-opacity);
+  transition: filter 220ms ease, transform 220ms ease, opacity 220ms ease;
+}
+
+.stage-dusk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--stage-dusk-bg);
 }
 
 .stage-tabs-wrap {
@@ -1283,13 +1353,41 @@
 }
 
 .pitch-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   border-radius: 24px;
   border: 1px solid var(--border-strong);
-  background: var(--hero-card-bg);
+  background: var(--surface-panel);
   backdrop-filter: var(--glass-filter);
   -webkit-backdrop-filter: var(--glass-filter);
   box-shadow: var(--glass-highlight), var(--shadow-elevated);
   padding: 56px 32px 32px;
+}
+
+.pitch-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image: var(--skyline-image);
+  background-size: cover;
+  background-position: center 58%;
+  background-repeat: no-repeat;
+  filter: var(--card-skyline-filter);
+  transform: scale(var(--card-skyline-scale));
+  opacity: var(--card-skyline-opacity);
+  transition: filter 220ms ease, transform 220ms ease, opacity 220ms ease;
+}
+
+.pitch-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--hero-card-bg);
 }
 
 .pitch-head {
