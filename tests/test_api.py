@@ -302,6 +302,19 @@ class ApiTests(unittest.TestCase):
                     {"ok": False, "action": "minimize", "maximized": False},
                 )
 
+    def test_mac_titlebar_drag_point_hit_test(self) -> None:
+        from backend.desktop import _is_mac_titlebar_drag_point
+
+        self.assertFalse(_is_mac_titlebar_drag_point(20, 802, 1240, 820))
+        self.assertFalse(_is_mac_titlebar_drag_point(66, 802, 1240, 820))
+        self.assertFalse(_is_mac_titlebar_drag_point(300, 818, 1240, 820))
+        self.assertTrue(_is_mac_titlebar_drag_point(140, 802, 1240, 820))
+        self.assertTrue(_is_mac_titlebar_drag_point(640, 802, 1240, 820))
+        self.assertFalse(_is_mac_titlebar_drag_point(640, 780, 1240, 820))
+        self.assertFalse(_is_mac_titlebar_drag_point(900, 802, 920, 820))
+        self.assertTrue(_is_mac_titlebar_drag_point(400, 802, 920, 820))
+        self.assertFalse(_is_mac_titlebar_drag_point(640, 802, 1240, 820, fullscreen=True))
+
     def test_security_guards_csv_sanitization_and_readonly_check(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

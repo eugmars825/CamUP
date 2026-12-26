@@ -51,6 +51,33 @@ _NC_HIT_MAP: dict[str, int] = {
     "resize_top_right": HTTOPRIGHT,
 }
 
+MAC_TITLEBAR_RESIZE_EDGE_PT = 5.0
+MAC_TITLEBAR_DRAG_HEIGHT_PT = 34.0
+MAC_TRAFFIC_LIGHTS_SAFE_X_PT = 76.0
+MAC_NARROW_MENU_BREAKPOINT_PT = 960.0
+MAC_NARROW_MENU_SAFE_RIGHT_PT = 72.0
+
+
+def _is_mac_titlebar_drag_point(
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    *,
+    fullscreen: bool = False,
+) -> bool:
+    """Return True when an AppKit window point sits in the draggable top titlebar band."""
+    if fullscreen or width <= 0 or height <= 0:
+        return False
+    dist_from_top = height - y
+    if dist_from_top < MAC_TITLEBAR_RESIZE_EDGE_PT or dist_from_top > MAC_TITLEBAR_DRAG_HEIGHT_PT:
+        return False
+    if x < MAC_TRAFFIC_LIGHTS_SAFE_X_PT or x > width:
+        return False
+    if width <= MAC_NARROW_MENU_BREAKPOINT_PT and x >= width - MAC_NARROW_MENU_SAFE_RIGHT_PT:
+        return False
+    return True
+
 
 class _DwmMargins(ctypes.Structure):
     _fields_ = [
@@ -180,6 +207,43 @@ class DesktopWindow:
         self._custom_chrome_hwnd = 0
         self._wndproc_cb = None
         self._old_wndproc = None
+        self._mac_drag_monitor = None
+
+    def _install_mac_titlebar_drag_monitor(self, appkit: object) -> None:
+        if self._mac_drag_monitor is not None:
+            return
+        left_down_mask = getattr(appkit, "NSEventMaskLeftMouseDown", 1 << 1)
+        fullscreen_mask = getattr(appkit, "NSWindowStyleMaskFullScreen", 1 << 14)
+
+        def _on_left_mouse_down(event: object) -> object:
+            try:
+                app = appkit.NSApplication.sharedApplication()
+                ns_win = event.window()
+                if ns_win is None or ns_win not in app.windows():
+                    return event
+                frame = ns_win.frame()
+                loc = event.locationInWindow()
+                is_fs = bool(ns_win.styleMask() & fullscreen_mask)
+                if _is_mac_titlebar_drag_point(
+                    float(loc.x),
+                    float(loc.y),
+                    float(frame.size.width),
+                    float(frame.size.height),
+                    fullscreen=is_fs,
+                ):
+                    if int(event.clickCount()) == 2:
+                        ns_win.zoom_(None)
+                        return None
+                    ns_win.performWindowDragWithEvent_(event)
+                    return None
+            except Exception:
+                pass
+            return event
+
+        self._mac_drag_monitor = appkit.NSEvent.addLocalMonitorForEventsMatchingMask_handler_(
+            left_down_mask,
+            _on_left_mouse_down,
+        )
 
     def _get_win32_hwnd(self) -> int:
         if sys.platform != "win32":
@@ -522,12 +586,15 @@ class DesktopWindow:
                                 btn = ns_win.standardWindowButton_(btn_id)
                                 if btn is not None:
                                     btn.setHidden_(False)
+                            ns_win.setMovable_(True)
+                            ns_win.setMovableByWindowBackground_(False)
                             ns_win.setBackgroundColor_(bg_color)
                             cv = ns_win.contentView()
                             if cv is not None and hasattr(cv, "setUnderPageBackgroundColor_"):
                                 cv.setUnderPageBackgroundColor_(bg_color)
                         except Exception:
                             pass
+                    self._install_mac_titlebar_drag_monitor(AppKit)
 
                 AppHelper.callAfter(_apply_mac_appearance)
                 applied = True
@@ -677,6 +744,16 @@ class DesktopWindow:
                 if self._hicon_big:
                     win32gui.DestroyIcon(self._hicon_big)
                     self._hicon_big = None
+            except Exception:
+                pass
+        elif sys.platform == "darwin" and self._mac_drag_monitor is not None:
+            monitor = self._mac_drag_monitor
+            self._mac_drag_monitor = None
+            try:
+                import AppKit
+                from PyObjCTools import AppHelper
+
+                AppHelper.callAfter(lambda: AppKit.NSEvent.removeMonitor_(monitor))
             except Exception:
                 pass
         if self._window is not None:

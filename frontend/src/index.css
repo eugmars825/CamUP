@@ -649,7 +649,7 @@ html[data-mac-titlebar="true"] .sidebar.collapsed {
 }
 
 html[data-mac-titlebar="true"] .main-area {
-  padding-top: var(--space-8);
+  padding-top: 40px;
 }
 
 .sidebar-traffic-bar {

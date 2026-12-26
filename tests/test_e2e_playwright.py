@@ -859,6 +859,9 @@ def run_mocked_macos_titlebar_and_color_scheme_flow(
     pad_top = page.evaluate("parseFloat(getComputedStyle(document.querySelector('.sidebar')).paddingTop)")
     assert pad_top >= 38, f"Expected macOS sidebar top inset >= 38px, got {pad_top}px"
 
+    main_pad_top = page.evaluate("parseFloat(getComputedStyle(document.querySelector('.main-area')).paddingTop)")
+    assert main_pad_top >= 40, f"Expected macOS main-area top inset >= 40px, got {main_pad_top}px"
+
     dark_scheme = page.evaluate("getComputedStyle(document.documentElement).colorScheme")
     assert "dark" in dark_scheme, f"Expected dark color-scheme in Darkroom mode, got {dark_scheme!r}"
 
