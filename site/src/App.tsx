@@ -3,30 +3,42 @@ import { AnimatePresence, motion } from "motion/react";
 import { PipelineDiagram } from "./components/PipelineDiagram";
 import {
   ArrowRightIcon,
+  ArrowUpIcon,
   CameraDockIcon,
+  CamUPWordmark,
   CheckIcon,
   ChevronDownIcon,
   CloseIcon,
   CopyIcon,
-  DownloadIcon,
   ExpandIcon,
-  GitHubIcon,
+  HeroSunAperture,
   LayersIcon,
+  MarqueeGlyph,
   MenuIcon,
   MoonIcon,
-  PlusIcon,
+  SunBurstIcon,
   SunIcon,
 } from "./components/Icons";
 
-type Theme = "dark" | "light";
+type Theme = "sun" | "dusk";
 type Material = "acrylic" | "mica" | "solid";
+type IndexGroup = "releases" | "capabilities" | "faq";
+type NavSection = "about" | "console" | "workflow" | "specs" | "downloads";
 
 const spring = { type: "spring" as const, stiffness: 450, damping: 36, mass: 0.8 };
 
+const NAV_ITEMS: Array<{ id: NavSection; label: string; href: string }> = [
+  { id: "about", label: "About", href: "#about" },
+  { id: "console", label: "Console", href: "#console" },
+  { id: "workflow", label: "Workflow", href: "#workflow" },
+  { id: "specs", label: "Specs", href: "#specs" },
+  { id: "downloads", label: "Download", href: "#downloads" },
+];
+
 const MATERIALS: Array<{ id: Material; label: string; desc: string }> = [
-  { id: "acrylic", label: "Acrylic", desc: "Frosted translucent glass" },
-  { id: "mica", label: "Mica", desc: "Soft wallpaper-tinted glass" },
-  { id: "solid", label: "Solid", desc: "Opaque high-contrast surface" },
+  { id: "acrylic", label: "Acrylic", desc: "Crisp skyline frosted glass" },
+  { id: "mica", label: "Mica", desc: "Blurred wallpaper-tinted wash" },
+  { id: "solid", label: "Solid", desc: "Opaque flat Swiss surface" },
 ];
 
 const SHOTS = [
@@ -35,29 +47,49 @@ const SHOTS = [
     label: "Live Dock",
     src: "./media/01-live-dock-dark.png",
     alt: "CamUP Live Dock in Darkroom Acrylic Mode showing live USB camera detection for Insta360 X4 and DJI Osmo Action 5 Pro",
-    caption: "Live Dock (Darkroom Acrylic): detects plugged-in Insta360 and DJI Action volumes with real frosted Windows 11 glass chrome.",
+    caption: "Live Dock (Darkroom Acrylic): detects plugged-in Insta360 and DJI Action volumes automatically.",
   },
   {
     id: "dest",
     label: "Destinations",
     src: "./media/02-destinations.png",
     alt: "CamUP Destinations view in Darkroom Acrylic Mode showing multi-target backup fan-out across clouds and NAS",
-    caption: "Destinations (Darkroom Acrylic): multi-target fan-out across Google Drive, Studio NAS, and Cloudflare R2 with inline checks.",
+    caption: "Destinations (Darkroom Acrylic): multi-target fan-out to Google Drive, Studio NAS, and Cloudflare R2.",
   },
   {
     id: "history",
     label: "Backup History",
     src: "./media/03-backup-history.png",
     alt: "CamUP Backup History view in Darkroom Acrylic Mode with searchable SQLite deduplication ledger",
-    caption: "Backup History (Darkroom Acrylic): searchable SQLite deduplication ledger tracking verified SHA-256 hashes and CSV export.",
+    caption: "Backup History (Darkroom Acrylic): searchable SQLite SHA-256 ledger with CSV export.",
   },
   {
     id: "rules",
     label: "Rules (Daylight)",
     src: "./media/04-rules-daylight.png",
     alt: "CamUP Rules and System in Daylight Acrylic Mode showing folder organization templates and appearance controls",
-    caption: "Rules & System (Daylight Acrylic): folder templates with live path preview, proxy/RAW toggles, concurrency, and glass controls.",
+    caption: "Rules & System (Daylight Acrylic): folder templates, proxy/RAW toggles, concurrency, and glass controls.",
   },
+];
+
+const MARQUEE_ROW_1: Array<{ text: string; glyph: "sun" | "aperture" | "asterisk" | "rings" }> = [
+  { text: "Insta360 X4", glyph: "sun" },
+  { text: "DJI Osmo Action", glyph: "aperture" },
+  { text: "Google Drive", glyph: "asterisk" },
+  { text: "Cloudflare R2", glyph: "rings" },
+  { text: "OneDrive", glyph: "sun" },
+  { text: "Studio NAS", glyph: "aperture" },
+  { text: "Insta360+ Cloud", glyph: "asterisk" },
+];
+
+const MARQUEE_ROW_2: Array<{ text: string; glyph: "sun" | "aperture" | "asterisk" | "rings" }> = [
+  { text: ".INSV Pairs", glyph: "rings" },
+  { text: ".LRV Proxies", glyph: "sun" },
+  { text: ".SRT Telemetry", glyph: "aperture" },
+  { text: ".DNG RAW", glyph: "asterisk" },
+  { text: "SQLite SHA-256", glyph: "rings" },
+  { text: "Windows 11 Acrylic", glyph: "sun" },
+  { text: "macOS Native", glyph: "aperture" },
 ];
 
 const CAMERAS = [
@@ -72,19 +104,76 @@ const TEMPLATES = [
   { id: "flat", label: "Shoot Flat", build: (_cam: string, file: string) => `CamUP/2026-12-26/${file}` },
 ];
 
-const TARGET_CHIPS = [
-  { name: "Google Drive", role: "OAuth + rclone", status: "Active" },
-  { name: "Insta360+ Cloud", role: "Staging bridge", status: "Ready" },
-  { name: "OneDrive & S3", role: "40+ rclone remotes", status: "Supported" },
-  { name: "Cloudflare R2", role: "S3-compatible", status: "Supported" },
-  { name: "Studio NAS / SMB", role: "Direct copy", status: "Local" },
+const RELEASE_ROWS = [
+  {
+    platform: "Windows x64",
+    file: "CamUP-v0.3.0-windows-x64.zip",
+    meta: "80.1 MB · Download",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-windows-x64.zip",
+  },
+  {
+    platform: "Windows x64",
+    file: "SHA256SUMS-windows-x64.txt",
+    meta: "SHA-256 Checksum",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/SHA256SUMS-windows-x64.txt",
+  },
+  {
+    platform: "macOS arm64",
+    file: "CamUP-v0.3.0-macos-arm64.zip",
+    meta: "48.3 MB · Download",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-arm64.zip",
+  },
+  {
+    platform: "macOS arm64",
+    file: "SHA256SUMS-macos-arm64.txt",
+    meta: "SHA-256 Checksum",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/SHA256SUMS-macos-arm64.txt",
+  },
+  {
+    platform: "macOS x86_64",
+    file: "CamUP-v0.3.0-macos-x86_64.zip",
+    meta: "63.4 MB · Download",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-x86_64.zip",
+  },
+  {
+    platform: "macOS x86_64",
+    file: "SHA256SUMS-macos-x86_64.txt",
+    meta: "SHA-256 Checksum",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/SHA256SUMS-macos-x86_64.txt",
+  },
 ];
 
-const FOOTPRINT_BARS = [
-  { label: "macOS arm64", size: "48.3 MB", pct: "60.3%", primary: true },
-  { label: "macOS x86_64", size: "63.4 MB", pct: "79.2%", primary: false },
-  { label: "Windows x64", size: "80.1 MB", pct: "100%", primary: false },
-  { label: "SQLite ledger", size: "< 1 MB", pct: "4%", primary: false },
+const CAPABILITY_ROWS = [
+  {
+    code: "01",
+    name: "Copy-and-keep safety",
+    detail: "Originals stay untouched on SD cards and Insta360+ Cloud after verified upload.",
+  },
+  {
+    code: "02",
+    name: "Paired sidecar preservation",
+    detail: "Keeps exact filenames for _00_.insv, _10_.insv, .lrv, .LRF, .SRT, and .DNG files.",
+  },
+  {
+    code: "03",
+    name: "SQLite WAL SHA-256 ledger",
+    detail: "Local database (< 1 MB) skips already-verified clips and exports full CSV history.",
+  },
+  {
+    code: "04",
+    name: "Insta360+ Cloud bridge",
+    detail: "Portable staging with Base64-to-hex MD5 normalization and resumable cloud downloads.",
+  },
+  {
+    code: "05",
+    name: "Windows 11 DWM glass chrome",
+    detail: "Native Acrylic, Mica, Mica Alt, and Solid modes with borderless custom window controls.",
+  },
+  {
+    code: "06",
+    name: "Tray auto-start & safeguards",
+    detail: "Silent USB watcher, configurable transfer speed caps, and daily upload-limit stops.",
+  },
 ];
 
 const FAQ_ITEMS = [
@@ -114,72 +203,27 @@ const FAQ_ITEMS = [
   },
 ];
 
-const ENV_TAGS = [
-  "Windows 11 Acrylic",
-  "Windows x64",
-  "macOS Apple Silicon",
-  "macOS Intel",
-  "Insta360",
-  "DJI Action",
-  "rclone",
-  "SQLite WAL",
-];
-
 const RELEASES = {
   windows: {
     label: "Windows x64",
-    primaryUrl: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-windows-x64.zip",
-    files: [
-      {
-        name: "CamUP-v0.3.0-windows-x64.zip",
-        meta: "80.1 MB | Extract and launch CamUP\\CamUP.exe (Windows 11 Acrylic/Mica + WebView2)",
-        url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-windows-x64.zip",
-      },
-      {
-        name: "SHA256SUMS-windows-x64.txt",
-        meta: "SHA-256 verification checksum for Windows archive",
-        url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/SHA256SUMS-windows-x64.txt",
-      },
-    ],
+    size: "80.1 MB",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-windows-x64.zip",
     cmd: `python -m pip install -r requirements.txt
 cd frontend && npm ci && npm run build && cd ..
 python -m backend.main --mode app`,
   },
   arm64: {
     label: "macOS arm64",
-    primaryUrl: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-arm64.zip",
-    files: [
-      {
-        name: "CamUP-v0.3.0-macos-arm64.zip",
-        meta: "48.3 MB | Apple Silicon bundle with native rclone, instapi360, uv, and prebuilt UI",
-        url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-arm64.zip",
-      },
-      {
-        name: "SHA256SUMS-macos-arm64.txt",
-        meta: "SHA-256 verification checksum for Apple Silicon archive",
-        url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/SHA256SUMS-macos-arm64.txt",
-      },
-    ],
+    size: "48.3 MB",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-arm64.zip",
     cmd: `# Double-click Install_CamUP.command, or:
 xattr -cr /Applications/CamUP.app
-# Build from source:
 python -B build_mac.py`,
   },
   x64mac: {
     label: "macOS x86_64",
-    primaryUrl: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-x86_64.zip",
-    files: [
-      {
-        name: "CamUP-v0.3.0-macos-x86_64.zip",
-        meta: "63.4 MB | Intel macOS bundle with native rclone, instapi360, and uv",
-        url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-x86_64.zip",
-      },
-      {
-        name: "SHA256SUMS-macos-x86_64.txt",
-        meta: "SHA-256 verification checksum for Intel macOS archive",
-        url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/SHA256SUMS-macos-x86_64.txt",
-      },
-    ],
+    size: "63.4 MB",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-x86_64.zip",
     cmd: `xattr -cr /Applications/CamUP.app
 python -m pip install -r requirements.txt pyinstaller httpx
 python -B build_mac.py`,
@@ -188,7 +232,7 @@ python -B build_mac.py`,
 
 export function App() {
   const [theme, setTheme] = useState<Theme>(() =>
-    typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark"
+    typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "dusk" ? "dusk" : "sun"
   );
   const [material, setMaterial] = useState<Material>(() => {
     if (typeof document !== "undefined") {
@@ -200,6 +244,16 @@ export function App() {
   const [matOpen, setMatOpen] = useState(false);
   const [matFocusIdx, setMatFocusIdx] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [hudZones, setHudZones] = useState({
+    progressOnSun: false,
+    navOnSun: false,
+    modesOnSun: false,
+    emblemHidden: false,
+  });
+  const [activeSection, setActiveSection] = useState<NavSection>("about");
+  const [apertureSpin, setApertureSpin] = useState(0);
+  const [openIndexGroup, setOpenIndexGroup] = useState<IndexGroup | null>("releases");
   const [shotId, setShotId] = useState(SHOTS[0].id);
   const [cameraId, setCameraId] = useState(CAMERAS[0].id);
   const [tplId, setTplId] = useState(TEMPLATES[0].id);
@@ -211,8 +265,8 @@ export function App() {
   const matMenuRef = useRef<HTMLDivElement>(null);
   const matTriggerRef = useRef<HTMLButtonElement>(null);
 
-  const shot = SHOTS.find((s) => s.id === shotId) ?? SHOTS[0];
-  const heroShot = theme === "light" ? SHOTS[3] : SHOTS[0];
+  const shotIdx = Math.max(0, SHOTS.findIndex((s) => s.id === shotId));
+  const shot = SHOTS[shotIdx];
   const lightboxShot = lightboxShotId ? SHOTS.find((s) => s.id === lightboxShotId) ?? shot : null;
   const camera = CAMERAS.find((c) => c.id === cameraId) ?? CAMERAS[0];
   const tpl = TEMPLATES.find((t) => t.id === tplId) ?? TEMPLATES[0];
@@ -222,13 +276,58 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    try { localStorage.setItem("camup-site-theme", theme); } catch {}
+    try { localStorage.setItem("camup-site-sunshine-theme", theme); } catch {}
   }, [theme]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-material", material);
     try { localStorage.setItem("camup-site-material", material); } catch {}
   }, [material]);
+
+  useEffect(() => {
+    let raf = 0;
+    const sectionIds: Exclude<NavSection, "downloads">[] = ["about", "console", "workflow", "specs"];
+    const onScroll = () => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = 0;
+        const vh = window.innerHeight || 1;
+        const max = Math.max(1, document.documentElement.scrollHeight - vh);
+        setScrollProgress(Math.min(1, Math.max(0, window.scrollY / max)));
+
+        const mainEl = document.getElementById("main-content");
+        const mainBottom = mainEl ? mainEl.getBoundingClientRect().bottom : vh + 1000;
+        setHudZones({
+          progressOnSun: mainBottom <= 4,
+          navOnSun: mainBottom <= 180,
+          modesOnSun: mainBottom <= vh * 0.56,
+          emblemHidden: mainBottom <= vh - 64,
+        });
+
+        if (mainBottom <= vh * 0.55) {
+          setActiveSection("downloads");
+        } else {
+          let current: Exclude<NavSection, "downloads"> = "about";
+          const marker = vh * 0.36;
+          for (const id of sectionIds) {
+            const el = document.getElementById(id);
+            if (el && el.getBoundingClientRect().top <= marker) {
+              current = id;
+            }
+          }
+          setActiveSection(current);
+        }
+      });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
 
   useEffect(() => {
     if (!matOpen) return;
@@ -302,248 +401,461 @@ export function App() {
     window.setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 1800);
   };
 
+  const cycleMaterial = () => {
+    const idx = MATERIALS.findIndex((m) => m.id === material);
+    setMaterial(MATERIALS[(idx + 1) % MATERIALS.length].id);
+  };
+
+  const toggleIndexGroup = (group: IndexGroup) => {
+    setOpenIndexGroup((cur) => (cur === group ? null : group));
+  };
+
+  const renderMarqueeTrack = (
+    items: Array<{ text: string; glyph: "sun" | "aperture" | "asterisk" | "rings" }>,
+    keyPrefix: string
+  ) => (
+    <div className="marquee-group" aria-hidden={keyPrefix.endsWith("-dup")}>
+      {items.map((item) => (
+        <span key={`${keyPrefix}-${item.text}`} className="marquee-item">
+          <span className="marquee-word">{item.text}</span>
+          <MarqueeGlyph variant={item.glyph} />
+        </span>
+      ))}
+    </div>
+  );
+
   return (
     <div className="page-shell">
-      <div className="site-ambient" aria-hidden="true" />
       <a className="skip-link" href="#main-content">Skip to main content</a>
 
-      <header id="top" className="hero-shell">
-        <div className="hero-card">
-          <span className="hero-backdrop" aria-hidden="true" />
-          <nav className="hero-nav" aria-label="Primary navigation">
-            <a href="#top" className="brand-link">
-              <span className="brand-icon-box"><CameraDockIcon size={18} /></span>
-              <span className="brand-name">CamUP</span>
-            </a>
+      <div className={`scroll-progress${hudZones.progressOnSun ? " on-sun" : ""}`} aria-hidden="true">
+        <span style={{ transform: `scaleX(${scrollProgress})` }} />
+      </div>
 
-            <div className="desktop-nav">
-              <a className="nav-link" href="#features">Features</a>
-              <a className="nav-link" href="#rules">Path Rules</a>
-              <a className="nav-link" href="#why">Why CamUP</a>
-              <a className="nav-link" href="#questions">Questions</a>
-            </div>
-
-            <div className="header-actions">
-              <div className="material-menu" ref={matMenuRef} onKeyDown={handleMatKeyDown}>
-                <button
-                  ref={matTriggerRef}
-                  type="button"
-                  className={`material-trigger${matOpen ? " open" : ""}`}
-                  aria-haspopup="listbox"
-                  aria-expanded={matOpen}
-                  aria-label={`Surface material: ${activeMat.label}`}
-                  data-material-trigger
-                  onClick={handleMatToggle}
-                >
-                  <LayersIcon size={17} />
-                  <span className="material-label">{activeMat.label}</span>
-                  <span className="material-chevron"><ChevronDownIcon size={15} /></span>
-                </button>
-                <div
-                  className={`material-popover${matOpen ? " open" : ""}`}
-                  role="listbox"
-                  aria-label="Glass surface material"
-                >
-                  {MATERIALS.map((opt, idx) => {
-                    const selected = opt.id === material;
-                    const active = idx === matFocusIdx;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        className={`material-option${selected ? " selected" : ""}${active ? " active" : ""}`}
-                        onMouseEnter={() => setMatFocusIdx(idx)}
-                        onClick={() => {
-                          setMaterial(opt.id);
-                          setMatOpen(false);
-                          matTriggerRef.current?.focus();
-                        }}
-                      >
-                        <span className="material-option-copy">
-                          <span className="material-option-label">{opt.label}</span>
-                          <span className="material-option-desc">{opt.desc}</span>
-                        </span>
-                        {selected ? <span className="material-check"><CheckIcon size={16} /></span> : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                className="ctrl-btn"
-                data-theme-toggle
-                aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-                onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+      {/* Desktop Fixed Left-Gutter HUD */}
+      <aside className="left-hud" aria-label="Site navigation">
+        <nav className={`hud-nav${hudZones.navOnSun ? " on-sun" : ""}`}>
+          {NAV_ITEMS.map((item) => {
+            const isActive = activeSection === item.id;
+            return (
+              <a
+                key={item.id}
+                href={item.href}
+                className={`hud-link${isActive ? " is-active" : ""}`}
+                onClick={() => setActiveSection(item.id)}
               >
-                {theme === "dark" ? <SunIcon size={17} /> : <MoonIcon size={17} />}
-                <span className="theme-label">{theme === "dark" ? "Daylight" : "Darkroom"}</span>
-              </button>
-
-              <a className="btn-pill-primary nav-dl-btn" href="#downloads">Download</a>
-
-              <button
-                ref={menuRef}
-                type="button"
-                className="ctrl-btn mobile-menu-btn"
-                data-mobile-menu
-                aria-label="Toggle navigation menu"
-                aria-expanded={mobileOpen}
-                onClick={() => setMobileOpen((o) => !o)}
-              >
-                {mobileOpen ? <CloseIcon size={20} /> : <MenuIcon size={20} />}
-              </button>
-            </div>
-          </nav>
-
-          <AnimatePresence>
-            {mobileOpen && (
-              <motion.nav
-                className="mobile-drawer"
-                aria-label="Mobile navigation"
-                initial={{ opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.16 }}
-              >
-                <a href="#features" onClick={() => setMobileOpen(false)}>Features</a>
-                <a href="#rules" onClick={() => setMobileOpen(false)}>Path Rules</a>
-                <a href="#why" onClick={() => setMobileOpen(false)}>Why CamUP</a>
-                <a href="#questions" onClick={() => setMobileOpen(false)}>Questions</a>
-                <a href="https://github.com/eugmars825/CamUP" onClick={() => setMobileOpen(false)}>GitHub</a>
-                <a href="#downloads" onClick={() => setMobileOpen(false)}>Download v0.3.0</a>
-              </motion.nav>
-            )}
-          </AnimatePresence>
-
-          <div className="hero-text">
-            <h1 className="hero-title">Plug in. Backed up.</h1>
-            <p className="hero-lede">
-              Automatic USB and cloud backup for Insta360, DJI Action, and DCIM cameras.
-            </p>
-            <div className="hero-actions">
-              <a className="btn-pill-primary" href="#downloads">
-                <DownloadIcon size={17} />
-                <span>Download v0.3.0</span>
+                <span className="hud-prefix" aria-hidden="true">
+                  <SunBurstIcon size={11} />
+                </span>
+                <span>{item.label}</span>
               </a>
-              <a className="hero-ghost-link" href="https://github.com/eugmars825/CamUP">
-                <span>View on GitHub</span>
-                <ArrowRightIcon size={16} />
-              </a>
-            </div>
-          </div>
+            );
+          })}
+        </nav>
 
-          <div className="hero-stage-clip">
+        <div className={`hud-modes${hudZones.modesOnSun ? " on-sun" : ""}`}>
+          <div className="hud-theme-stack" role="group" aria-label="Theme mode">
             <button
               type="button"
-              className="hero-screen-btn"
-              data-open-hero-lightbox
-              aria-label={`Inspect ${heroShot.label} screenshot full size`}
-              onClick={() => setLightboxShotId(heroShot.id)}
+              className={`hud-mode-btn${theme === "sun" ? " is-active" : ""}`}
+              data-theme-toggle={theme === "dusk" ? "" : undefined}
+              aria-pressed={theme === "sun"}
+              onClick={() => setTheme("sun")}
             >
-              <img
-                src={heroShot.src}
-                alt={heroShot.alt}
-                width={1360}
-                height={900}
-                fetchPriority="high"
-                className="hero-screen-img"
-              />
+              <span className={`hud-shape${theme === "sun" ? " is-square" : ""}`} aria-hidden="true" />
+              <span>SUN</span>
+            </button>
+            <button
+              type="button"
+              className={`hud-mode-btn${theme === "dusk" ? " is-active" : ""}`}
+              data-theme-toggle={theme === "sun" ? "" : undefined}
+              aria-pressed={theme === "dusk"}
+              onClick={() => setTheme("dusk")}
+            >
+              <span className={`hud-shape${theme === "dusk" ? " is-square" : ""}`} aria-hidden="true" />
+              <span>DUSK</span>
             </button>
           </div>
+
+          <div className="material-menu" ref={matMenuRef} onKeyDown={handleMatKeyDown}>
+            <button
+              ref={matTriggerRef}
+              type="button"
+              className={`hud-material-btn${matOpen ? " open" : ""}`}
+              aria-haspopup="listbox"
+              aria-expanded={matOpen}
+              aria-label={`Surface material: ${activeMat.label}`}
+              data-material-trigger
+              onClick={handleMatToggle}
+            >
+              <LayersIcon size={13} />
+              <span>{activeMat.label}</span>
+              <span className="material-chevron"><ChevronDownIcon size={12} /></span>
+            </button>
+            <div
+              className={`material-popover${matOpen ? " open" : ""}`}
+              role="listbox"
+              aria-label="Glass surface material"
+            >
+              {MATERIALS.map((opt, idx) => {
+                const selected = opt.id === material;
+                const active = idx === matFocusIdx;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    className={`material-option${selected ? " selected" : ""}${active ? " active" : ""}`}
+                    onMouseEnter={() => setMatFocusIdx(idx)}
+                    onClick={() => {
+                      setMaterial(opt.id);
+                      setMatOpen(false);
+                      matTriggerRef.current?.focus();
+                    }}
+                  >
+                    <span className="material-option-copy">
+                      <span className="material-option-label">{opt.label}</span>
+                      <span className="material-option-desc">{opt.desc}</span>
+                    </span>
+                    {selected ? <span className="material-check"><CheckIcon size={15} /></span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
+
+        <a href="#top" className={`hud-emblem${hudZones.emblemHidden ? " is-hidden" : ""}`} aria-label="CamUP home">
+          <span className="brand-icon-box"><CameraDockIcon size={17} /></span>
+        </a>
+      </aside>
+
+      {/* Mobile Compact Header (<= 899px only) */}
+      <header className="mobile-bar">
+        <a href="#top" className="mobile-brand">
+          <span className="brand-icon-box brand-icon-sm"><CameraDockIcon size={15} /></span>
+          <span className="mobile-brand-name">CamUP</span>
+        </a>
+        <div className="mobile-actions">
+          <button
+            type="button"
+            className="mobile-ctrl-btn"
+            data-mobile-material-trigger
+            aria-label={`Cycle glass material (current: ${activeMat.label})`}
+            onClick={cycleMaterial}
+          >
+            <LayersIcon size={18} />
+          </button>
+          <button
+            type="button"
+            className="mobile-ctrl-btn"
+            data-mobile-theme-toggle
+            aria-label={`Switch to ${theme === "sun" ? "Dusk" : "Sun"} mode`}
+            onClick={() => setTheme((t) => (t === "sun" ? "dusk" : "sun"))}
+          >
+            {theme === "sun" ? <MoonIcon size={18} /> : <SunIcon size={18} />}
+          </button>
+          <button
+            ref={menuRef}
+            type="button"
+            className="mobile-ctrl-btn"
+            data-mobile-menu
+            aria-label="Toggle navigation menu"
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen((o) => !o)}
+          >
+            {mobileOpen ? <CloseIcon size={20} /> : <MenuIcon size={20} />}
+          </button>
+        </div>
+        <AnimatePresence>
+          {mobileOpen && (
+            <motion.nav
+              className="mobile-drawer"
+              aria-label="Mobile navigation"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16 }}
+            >
+              {NAV_ITEMS.map((item) => (
+                <a key={item.id} href={item.href} onClick={() => setMobileOpen(false)}>
+                  {item.label}
+                </a>
+              ))}
+              <a href="https://github.com/eugmars825/CamUP" onClick={() => setMobileOpen(false)}>
+                GitHub
+              </a>
+              <div className="mobile-drawer-mat" role="group" aria-label="Surface material">
+                {MATERIALS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`mobile-mat-chip${material === opt.id ? " is-active" : ""}`}
+                    onClick={() => {
+                      setMaterial(opt.id);
+                      setMobileOpen(false);
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </motion.nav>
+          )}
+        </AnimatePresence>
       </header>
 
-      <main id="main-content">
-        <section id="features" className="intro-section">
-          <div className="intro-inner">
-            <span className="intro-eyebrow">Introducing CamUP v0.3.0</span>
-            <p className="intro-lead">
-              Your camera cards, backed up the moment you plug in. A local Windows and macOS desktop app with real Acrylic glass,{" "}
-              <span className="intro-muted">that keeps every original untouched on your SD card.</span>
-            </p>
-          </div>
-        </section>
+      {/* Main Curtain sliding over Sticky Radiant Sunshine Footer */}
+      <main id="main-content" className="main-curtain">
+        {/* 1. 100svh Sunshine Hero */}
+        <section id="top" className="hero-section">
+          <span className="hero-backdrop" aria-hidden="true" />
 
-        <section id="console" className="showcase-section">
-          <div className="zz-container">
-            <div className="centered-head">
-              <h2 className="section-title">Every camera dock, in one glass console.</h2>
-              <p className="section-desc">
-                Switch between Live Dock, Destinations, Backup History, and Rules without leaving your desk.
+          <div className="hero-top-grid hud-pad">
+            <div className="hero-spacer" aria-hidden="true" />
+            <div className="hero-manifesto">
+              <p className="manifesto-lead">
+                It happens like this: you plug in, CamUP backs up. Local Windows and macOS desktop backup for Insta360, DJI Action, and DCIM cameras. Without touching originals.
               </p>
-            </div>
-
-            <div className="stage-dusk">
-              <div className="stage-tabs-wrap">
-                <div className="tab-track" role="tablist" aria-label="CamUP screenshots">
-                  {SHOTS.map((s) => {
-                    const sel = s.id === shot.id;
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={sel}
-                        className="tab-btn"
-                        onClick={() => setShotId(s.id)}
-                      >
-                        {sel && <motion.span layoutId="camup-shot-pill" className="tab-pill" transition={spring} />}
-                        <span className="tab-label">{s.label}</span>
-                      </button>
-                    );
-                  })}
+              <div className="manifesto-meta">
+                <p className="manifesto-tag">(v0.3.0 | Windows 11 Acrylic &amp; macOS)</p>
+                <div className="manifesto-cta-row">
+                  <a className="btn-sun-pill" href="#downloads">
+                    <span>Download v0.3.0</span>
+                    <ArrowRightIcon size={15} />
+                  </a>
+                  <a className="btn-underline" href="https://github.com/eugmars825/CamUP">
+                    View on GitHub
+                  </a>
                 </div>
               </div>
+            </div>
+          </div>
 
-              <button
-                type="button"
-                className="stage-screen-btn"
-                data-open-lightbox
-                aria-label={`Inspect ${shot.label} full size`}
-                onClick={() => setLightboxShotId(shot.id)}
+          <div className="hero-centerpiece">
+            <button
+              type="button"
+              className="aperture-btn"
+              data-aperture-btn
+              aria-label="Rotate CamUP sun aperture"
+              onClick={() => setApertureSpin((n) => n + 45)}
+            >
+              <span
+                className="aperture-rotator"
+                style={{ transform: `rotate(${apertureSpin}deg)` }}
               >
-                <AnimatePresence mode="wait">
-                  <motion.img
-                    key={shot.id}
-                    src={shot.src}
-                    alt={shot.alt}
-                    width={1360}
-                    height={900}
-                    className="stage-screen-img"
-                    initial={{ opacity: 0.9 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0.9 }}
-                    transition={{ duration: 0.16 }}
-                  />
-                </AnimatePresence>
-              </button>
+                <HeroSunAperture className="hero-aperture-svg" />
+              </span>
+            </button>
+          </div>
 
-              <div className="stage-foot">
-                <p className="stage-caption">{shot.caption}</p>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => setLightboxShotId(shot.id)}
-                >
-                  <ExpandIcon size={16} />
-                  <span>Full Size</span>
-                </button>
+          <div className="hero-floor">
+            <div className="wordmark-wrap">
+              <CamUPWordmark className="edge-wordmark" />
+            </div>
+            <div className="legal-row">
+              <span>CamUP v0.3.0 · MITNC-1.0</span>
+              <span>Copy-and-Keep · Local SQLite SHA-256</span>
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Giant Display Headline & Asymmetric Editorial Bio */}
+        <section id="about" className="about-section">
+          <div className="hud-pad">
+            <h1 className="display-title">
+              Plug in your camera. Everything stays safe.{" "}
+              <span className="spin-sun" aria-hidden="true">
+                <SunBurstIcon size={58} />
+              </span>
+            </h1>
+
+            <div className="about-grid">
+              <div className="about-label">About CamUP</div>
+              <div className="about-copy">
+                <p>
+                  Action cameras scatter shoots across paired lens videos, low-resolution proxies, subtitle telemetry, and nested DCIM folders. Manual drag-and-drop loses sidecars and breaks stitching when a clip gets skipped.
+                </p>
+                <p>
+                  <mark className="sun-mark">
+                    Every clip is verified with SHA-256 in a local SQLite ledger before rclone fans it out to your clouds and NAS.
+                  </mark>
+                </p>
+                <p>
+                  CamUP runs quietly on your own machine with zero telemetry, zero account wall, and zero deletions on your camera card. Plug in, let it run, unplug when green.
+                </p>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="trio-section" aria-label="Core capabilities">
-          <div className="zz-container">
-            <div className="trio-grid">
-              <article className="trio-card">
+        {/* 3. Oversized Dual Marquee + 11-Col Live Console Showcase */}
+        <section id="console" className="console-section">
+          <div className="hud-pad">
+            <h2 className="console-eyebrow">
+              Built for the cameras and clouds you actually shoot with
+            </h2>
+          </div>
+
+          <div className="marquee-stack" aria-label="Supported cameras, file formats, and destinations">
+            <div className="marquee-row marquee-left">
+              {renderMarqueeTrack(MARQUEE_ROW_1, "r1")}
+              {renderMarqueeTrack(MARQUEE_ROW_1, "r1-dup")}
+            </div>
+            <div className="marquee-row marquee-right">
+              {renderMarqueeTrack(MARQUEE_ROW_2, "r2")}
+              {renderMarqueeTrack(MARQUEE_ROW_2, "r2-dup")}
+            </div>
+          </div>
+
+          <div className="hud-pad">
+            <div className="console-stage">
+              <span className="stage-backdrop" aria-hidden="true" />
+              <div className="stage-inner">
                 <button
                   type="button"
-                  className="trio-media well-amber"
+                  className="stage-screen-btn"
+                  data-open-lightbox
+                  aria-label={`Inspect ${shot.label} screenshot full size`}
+                  onClick={() => setLightboxShotId(shot.id)}
+                >
+                  <AnimatePresence mode="wait">
+                    <motion.img
+                      key={shot.id}
+                      src={shot.src}
+                      alt={shot.alt}
+                      width={1360}
+                      height={900}
+                      fetchPriority="high"
+                      className="stage-screen-img"
+                      initial={{ opacity: 0.9 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0.9 }}
+                      transition={{ duration: 0.16 }}
+                    />
+                  </AnimatePresence>
+                </button>
+
+                <div className="stage-bar">
+                  <div className="stage-bar-left">
+                    <span className="stage-count tabular-nums">
+                      0{shotIdx + 1}/0{SHOTS.length}
+                    </span>
+                    <div className="stage-tablist" role="tablist" aria-label="CamUP screenshots">
+                      {SHOTS.map((s) => {
+                        const sel = s.id === shot.id;
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={sel}
+                            className={`stage-tab${sel ? " is-active" : ""}`}
+                            onClick={() => setShotId(s.id)}
+                          >
+                            {s.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="stage-bar-right">
+                    <p className="stage-caption">{shot.caption}</p>
+                    <button
+                      type="button"
+                      className="hairline-btn"
+                      onClick={() => setLightboxShotId(shot.id)}
+                    >
+                      <ExpandIcon size={14} />
+                      <span>Full Size</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. Interactive Workflow & Path Previewer + 3-Col Detail Strip */}
+        <section id="workflow" className="workflow-section">
+          <div className="hud-pad">
+            <div className="section-label-row">
+              <span className="section-kicker">Live Path &amp; Verification</span>
+              <span className="section-kicker-note">Illustrative sample filenames</span>
+            </div>
+
+            <div className="workflow-grid">
+              <div className="workflow-panel">
+                <div className="wf-group">
+                  <span className="wf-label">CAMERA VOLUME</span>
+                  <div className="wf-tablist" role="tablist" aria-label="Camera source">
+                    {CAMERAS.map((c) => {
+                      const sel = c.id === camera.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={sel}
+                          className={`wf-tab${sel ? " is-active" : ""}`}
+                          onClick={() => setCameraId(c.id)}
+                        >
+                          {c.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="wf-group">
+                  <span className="wf-label">DESTINATION TEMPLATE</span>
+                  <div className="wf-tablist" role="tablist" aria-label="Folder template">
+                    {TEMPLATES.map((t) => {
+                      const sel = t.id === tpl.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={sel}
+                          className={`wf-tab${sel ? " is-active" : ""}`}
+                          onClick={() => setTplId(t.id)}
+                        >
+                          {t.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="path-output-box">
+                  <p className="path-mono tabular-nums">{previewPath}</p>
+                  <button
+                    type="button"
+                    className="hairline-btn"
+                    data-copy-btn
+                    onClick={() => copyText("path", previewPath)}
+                  >
+                    {copiedKey === "path" ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+                    <span>{copiedKey === "path" ? "Copied" : "Copy path"}</span>
+                  </button>
+                </div>
+                <p className="path-note tabular-nums">
+                  Sample source: DCIM/{camera.sampleDir}/{camera.file} ({camera.size} example). Originals stay untouched.
+                </p>
+              </div>
+
+              <div className="workflow-panel workflow-panel-pipe">
+                <PipelineDiagram />
+              </div>
+            </div>
+
+            <div className="detail-trio">
+              <article className="detail-card">
+                <button
+                  type="button"
+                  className="detail-media"
                   aria-label="Inspect Auto USB detection screenshot"
                   onClick={() => setLightboxShotId("dock")}
                 >
@@ -552,17 +864,22 @@ export function App() {
                     alt="CamUP Live Dock detecting connected USB cameras"
                     width={1360}
                     height={900}
-                    className="trio-crop crop-dock"
+                    className="detail-crop crop-dock"
                   />
                 </button>
-                <h3 className="trio-title">Auto USB detection</h3>
-                <p className="trio-desc">Watches Insta360, DJI Action, and DCIM mounts live on Windows and macOS.</p>
+                <div className="detail-meta">
+                  <span className="detail-idx tabular-nums">01</span>
+                  <div>
+                    <h3 className="detail-title">Auto USB detection</h3>
+                    <p className="detail-desc">Live mount watching on Windows and macOS.</p>
+                  </div>
+                </div>
               </article>
 
-              <article className="trio-card">
+              <article className="detail-card">
                 <button
                   type="button"
-                  className="trio-media well-dusk"
+                  className="detail-media"
                   aria-label="Inspect Acrylic, Mica, and Solid glass controls screenshot"
                   onClick={() => setLightboxShotId("rules")}
                 >
@@ -571,17 +888,22 @@ export function App() {
                     alt="CamUP Daylight Acrylic rules and glass material controls"
                     width={1360}
                     height={900}
-                    className="trio-crop crop-rules"
+                    className="detail-crop crop-rules"
                   />
                 </button>
-                <h3 className="trio-title">Real Acrylic, Mica &amp; Solid glass</h3>
-                <p className="trio-desc">Native Windows 11 DWM backdrop switcher with borderless custom chrome.</p>
+                <div className="detail-meta">
+                  <span className="detail-idx tabular-nums">02</span>
+                  <div>
+                    <h3 className="detail-title">Real Acrylic, Mica &amp; Solid</h3>
+                    <p className="detail-desc">Native DWM backdrop switcher with custom chrome.</p>
+                  </div>
+                </div>
               </article>
 
-              <article className="trio-card">
+              <article className="detail-card">
                 <button
                   type="button"
-                  className="trio-media well-slate"
+                  className="detail-media"
                   aria-label="Inspect Multi-cloud and NAS destinations screenshot"
                   onClick={() => setLightboxShotId("dest")}
                 >
@@ -590,377 +912,221 @@ export function App() {
                     alt="CamUP Destinations fan-out configuration"
                     width={1360}
                     height={900}
-                    className="trio-crop crop-dest"
+                    className="detail-crop crop-dest"
                   />
                 </button>
-                <h3 className="trio-title">Multi-cloud &amp; NAS fan-out</h3>
-                <p className="trio-desc">Push one shoot to Google Drive, OneDrive, S3, R2, and local NAS at once.</p>
+                <div className="detail-meta">
+                  <span className="detail-idx tabular-nums">03</span>
+                  <div>
+                    <h3 className="detail-title">Multi-cloud &amp; NAS fan-out</h3>
+                    <p className="detail-desc">Google Drive, OneDrive, R2, S3, and SMB in one pass.</p>
+                  </div>
+                </div>
               </article>
             </div>
           </div>
         </section>
 
-        <section id="rules" className="bento-section">
-          <div className="zz-container">
-            <div className="centered-head">
-              <h2 className="section-title">Built for real camera workflows.</h2>
+        {/* 5. Architectural Swiss Index: Releases, Capabilities & FAQ */}
+        <section id="specs" className="index-section">
+          <div className="hud-pad">
+            <div className="index-head">
+              <h2 className="display-title index-title">Index</h2>
+              <span className="index-year tabular-nums">v0.3.0</span>
+              <span className="index-year tabular-nums">2026</span>
             </div>
 
-            <div className="bento-row-1">
-              <article className="tile">
-                <div className="tile-well well-rules">
-                  <div className="previewer-controls">
-                    <div className="previewer-group">
-                      <span className="ctrl-group-label">CAMERA VOLUME</span>
-                      <div className="tab-track" role="tablist" aria-label="Camera source">
-                        {CAMERAS.map((c) => {
-                          const sel = c.id === camera.id;
-                          return (
-                            <button
-                              key={c.id}
-                              type="button"
-                              role="tab"
-                              aria-selected={sel}
-                              className="tab-btn"
-                              onClick={() => setCameraId(c.id)}
-                            >
-                              {sel && <motion.span layoutId="camup-cam-pill" className="tab-pill" transition={spring} />}
-                              <span className="tab-label">{c.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="previewer-group">
-                      <span className="ctrl-group-label">DESTINATION TEMPLATE</span>
-                      <div className="tab-track" role="tablist" aria-label="Folder template">
-                        {TEMPLATES.map((t) => {
-                          const sel = t.id === tpl.id;
-                          return (
-                            <button
-                              key={t.id}
-                              type="button"
-                              role="tab"
-                              aria-selected={sel}
-                              className="tab-btn"
-                              onClick={() => setTplId(t.id)}
-                            >
-                              {sel && <motion.span layoutId="camup-tpl-pill" className="tab-pill" transition={spring} />}
-                              <span className="tab-label">{t.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="path-output-box">
-                    <p className="path-mono tabular-nums">{previewPath}</p>
-                    <button
-                      type="button"
-                      className="ctrl-btn"
-                      data-copy-btn
-                      onClick={() => copyText("path", previewPath)}
-                    >
-                      {copiedKey === "path" ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-                      <span>{copiedKey === "path" ? "Copied" : "Copy path"}</span>
-                    </button>
-                  </div>
-                  <p className="path-note tabular-nums">
-                    Sample source: DCIM/{camera.sampleDir}/{camera.file} ({camera.size} example). Originals stay untouched.
-                  </p>
-                </div>
-                <div className="tile-meta">
-                  <h3 className="tile-title">Folder organization templates</h3>
-                  <p className="tile-desc">Preserves exact paired .insv, .lrv, .LRF, .SRT, and .DNG filenames for stitching.</p>
-                </div>
-              </article>
-
-              <article className="tile">
-                <div className="tile-well well-amber well-targets">
-                  <div className="target-stack">
-                    {TARGET_CHIPS.map((t) => (
-                      <div key={t.name} className="target-chip">
-                        <div className="target-chip-copy">
-                          <span className="target-chip-name">{t.name}</span>
-                          <span className="target-chip-role">{t.role}</span>
-                        </div>
-                        <span className="target-chip-badge">{t.status}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div className="tile-meta">
-                  <h3 className="tile-title">Any cloud or local drive</h3>
-                  <p className="tile-desc">Powered by bundled rclone plus native Insta360+ Cloud staging.</p>
-                </div>
-              </article>
-            </div>
-
-            <div className="bento-row-2">
-              <article className="tile">
-                <div className="tile-well well-pipeline">
-                  <PipelineDiagram />
-                </div>
-                <div className="tile-meta">
-                  <h3 className="tile-title">Copy-and-keep verification</h3>
-                  <p className="tile-desc">SQLite WAL SHA-256 ledger prevents duplicates and never deletes originals.</p>
-                </div>
-              </article>
-
-              <article className="tile">
+            <div className="index-list">
+              {/* Group 1: Release Archives (expanded by default) */}
+              <div className="index-group">
                 <button
                   type="button"
-                  className="tile-well well-slate tile-media-btn"
-                  aria-label="Inspect Backup History screenshot full size"
-                  onClick={() => setLightboxShotId("history")}
+                  className="index-accordion-btn"
+                  aria-expanded={openIndexGroup === "releases"}
+                  onClick={() => toggleIndexGroup("releases")}
                 >
-                  <img
-                    src="./media/03-backup-history.png"
-                    alt="CamUP Backup History SQLite ledger with CSV export"
-                    width={1360}
-                    height={900}
-                    className="tile-screen-img"
-                  />
+                  <span className="index-cat-name">Release Archives</span>
+                  <span className="index-cat-count tabular-nums">06 Assets</span>
+                  <span className={`index-cat-arrow${openIndexGroup === "releases" ? " is-open" : ""}`} aria-hidden="true">
+                    <ArrowUpIcon size={16} />
+                  </span>
                 </button>
-                <div className="tile-meta">
-                  <h3 className="tile-title">Auditable backup history</h3>
-                  <p className="tile-desc">Search every verified transfer by clip name, camera, or hash and export CSV.</p>
-                </div>
-              </article>
-            </div>
-
-            <ul className="specs-strip">
-              <li>
-                <strong>Copy-and-keep safety</strong>
-                <span>Originals stay untouched on SD</span>
-              </li>
-              <li>
-                <strong>Paired sidecar support</strong>
-                <span>.insv, .lrv, .LRF, .SRT, .DNG</span>
-              </li>
-              <li>
-                <strong>Quiet tray auto-start</strong>
-                <span>Runs silently on USB plug-in</span>
-              </li>
-              <li>
-                <strong>Transfer safeguards</strong>
-                <span>Bandwidth caps &amp; daily-limit guard</span>
-              </li>
-            </ul>
-          </div>
-        </section>
-
-        <section className="weight-section">
-          <div className="zz-container">
-            <div className="weight-grid">
-              <div className="weight-copy">
-                <h2 className="weight-title">Portable binaries.<br />Zero cloud lock-in.</h2>
-                <p className="weight-desc">
-                  Every v0.3.0 release bundles rclone, instapi360, and the prebuilt webview UI into one SHA-256 verified archive.
-                </p>
-                <p className="weight-note">Measured CamUP v0.3.0 GitHub Release archive sizes.</p>
-              </div>
-
-              <div className="weight-bars tabular-nums" role="list" aria-label="CamUP v0.3.0 archive sizes">
-                {FOOTPRINT_BARS.map((row) => (
-                  <div key={row.label} className="weight-row" role="listitem">
-                    <span className={`weight-label${row.primary ? " is-primary" : ""}`}>{row.label}</span>
-                    <div className="weight-track" aria-hidden="true">
-                      <span
-                        className={`weight-fill${row.primary ? " is-primary" : ""}`}
-                        style={{ width: row.pct }}
-                      />
+                {openIndexGroup === "releases" && (
+                  <div className="index-body">
+                    <div className="index-sticky-col" aria-hidden="true">
+                      <span className="index-sticky-label">Release Archives</span>
+                      <span className="index-sticky-sub">SHA-256 verified GitHub bundles</span>
                     </div>
-                    <span className={`weight-size${row.primary ? " is-primary" : ""}`}>{row.size}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="duo-section">
-          <div className="zz-container">
-            <div className="duo-grid">
-              <div className="duo-col">
-                <h2 className="sub-title">Insta360+ Cloud bridge</h2>
-                <p className="sub-desc">
-                  Download clips from your Insta360+ Cloud library through portable staging straight into Google Drive or your NAS, with Base64-to-hex MD5 verification and resumable skipping.
-                </p>
-              </div>
-              <div className="duo-col">
-                <h2 className="sub-title">Local-first by design</h2>
-                <p className="sub-desc">
-                  CamUP runs entirely on your machine with no telemetry, no account wall, and no intermediary server. Transfers move directly from your camera to your configured destinations.{" "}
-                  <a className="inline-link" href="https://github.com/eugmars825/CamUP">Inspect source on GitHub</a>.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="why" className="story-section">
-          <div className="zz-container">
-            <div className="story-grid">
-              <div className="letter-col">
-                <h2 className="sub-title">Why CamUP</h2>
-                <p className="letter-body">
-                  Action cameras scatter shoots across paired lens videos, low-res proxies, subtitle telemetry, and nested DCIM folders. Dragging files by hand wastes time and breaks stitching when a sidecar clip gets left behind or overwritten.
-                </p>
-                <p className="letter-body">
-                  CamUP turns plug-in into a repeatable local routine: detect the mounted volume, organize paths cleanly, verify every byte in SQLite before uploading over rclone, and leave every original intact on the card.
-                </p>
-                <p className="letter-foot">
-                  Found a bug or want to test another camera?{" "}
-                  <a className="inline-link" href="https://github.com/eugmars825/CamUP/issues">Open an issue on GitHub</a>.
-                </p>
-              </div>
-
-              <div id="questions" className="faq-col">
-                <h2 className="sub-title">Questions</h2>
-                <div className="faq-list">
-                  {FAQ_ITEMS.map((item) => (
-                    <details key={item.q} className="faq-item">
-                      <summary className="faq-summary">
-                        <span>{item.q}</span>
-                        <span className="faq-plus" aria-hidden="true"><PlusIcon size={16} /></span>
-                      </summary>
-                      <p className="faq-answer">{item.a}</p>
-                    </details>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="downloads" className="pitch-section">
-          <div className="zz-container">
-            <div className="pitch-card">
-              <div className="pitch-head">
-                <h2 className="pitch-title">Get CamUP v0.3.0</h2>
-                <p className="pitch-sub">Free. Local-first. Portable archives for Windows and macOS.</p>
-                <div className="pitch-actions">
-                  <a className="btn-pill-primary" href={activeRelease.primaryUrl}>
-                    <DownloadIcon size={17} />
-                    <span>Download {activeRelease.label}</span>
-                  </a>
-                  <a
-                    className="btn-circle-glass"
-                    href="https://github.com/eugmars825/CamUP/releases/tag/v0.3.0"
-                    aria-label="CamUP v0.3.0 on GitHub"
-                  >
-                    <GitHubIcon size={18} />
-                  </a>
-                </div>
-                <p className="pitch-meta">Windows 10/11 x64 (WebView2) and macOS 13+ (Apple Silicon &amp; Intel).</p>
-              </div>
-
-              <div className="pitch-drawer">
-                <div className="pitch-tabs-wrap">
-                  <div className="tab-track" role="tablist" aria-label="Operating system downloads">
-                    {(Object.keys(RELEASES) as Array<keyof typeof RELEASES>).map((key) => {
-                      const sel = key === osKey;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          role="tab"
-                          aria-selected={sel}
-                          className="tab-btn"
-                          onClick={() => setOsKey(key)}
-                        >
-                          {sel && <motion.span layoutId="camup-os-pill" className="tab-pill" transition={spring} />}
-                          <span className="tab-label">{RELEASES[key].label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="pitch-downloads-grid">
-                  <div className="dl-list">
-                    {activeRelease.files.map((f) => (
-                      <div key={f.name} className="dl-item">
-                        <div className="dl-info">
-                          <div className="dl-file">{f.name}</div>
-                          <div className="dl-sub tabular-nums">{f.meta}</div>
-                        </div>
-                        <a className="btn-secondary" href={f.url}>
-                          <DownloadIcon size={16} />
-                          <span>Download</span>
+                    <div className="index-rows-col">
+                      {RELEASE_ROWS.map((row) => (
+                        <a key={row.file} href={row.url} className="index-row">
+                          <span className="index-cell-platform">{row.platform}</span>
+                          <span className="index-cell-main tabular-nums">{row.file}</span>
+                          <span className="index-cell-meta tabular-nums">
+                            <span>{row.meta}</span>
+                            <ArrowRightIcon size={14} />
+                          </span>
                         </a>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="code-panel">
-                    <div className="code-head">
-                      <span>{activeRelease.label} Setup</span>
-                      <button
-                        type="button"
-                        className="ctrl-btn"
-                        data-copy-cmd
-                        onClick={() => copyText("cmd", activeRelease.cmd)}
-                      >
-                        {copiedKey === "cmd" ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-                        <span>{copiedKey === "cmd" ? "Copied" : "Copy"}</span>
-                      </button>
+                      ))}
                     </div>
-                    <pre className="code-body"><code>{activeRelease.cmd}</code></pre>
                   </div>
-                </div>
+                )}
+              </div>
+
+              {/* Group 2: Capabilities & Footprint */}
+              <div className="index-group">
+                <button
+                  type="button"
+                  className="index-accordion-btn"
+                  aria-expanded={openIndexGroup === "capabilities"}
+                  onClick={() => toggleIndexGroup("capabilities")}
+                >
+                  <span className="index-cat-name">Capabilities &amp; Footprint</span>
+                  <span className="index-cat-count tabular-nums">06 Specs</span>
+                  <span className={`index-cat-arrow${openIndexGroup === "capabilities" ? " is-open" : ""}`} aria-hidden="true">
+                    <ArrowUpIcon size={16} />
+                  </span>
+                </button>
+                {openIndexGroup === "capabilities" && (
+                  <div className="index-body">
+                    <div className="index-sticky-col" aria-hidden="true">
+                      <span className="index-sticky-label">Capabilities</span>
+                      <span className="index-sticky-sub">Local-first architecture</span>
+                    </div>
+                    <div className="index-rows-col">
+                      {CAPABILITY_ROWS.map((row) => (
+                        <div key={row.code} className="index-row index-row-static">
+                          <span className="index-cell-platform tabular-nums">{row.code}</span>
+                          <span className="index-cell-main">{row.name}</span>
+                          <span className="index-cell-meta">{row.detail}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Group 3: Questions / FAQ */}
+              <div className="index-group index-group-last" id="questions">
+                <button
+                  type="button"
+                  className="index-accordion-btn"
+                  aria-expanded={openIndexGroup === "faq"}
+                  onClick={() => toggleIndexGroup("faq")}
+                >
+                  <span className="index-cat-name">Questions</span>
+                  <span className="index-cat-count tabular-nums">06 Answers</span>
+                  <span className={`index-cat-arrow${openIndexGroup === "faq" ? " is-open" : ""}`} aria-hidden="true">
+                    <ArrowUpIcon size={16} />
+                  </span>
+                </button>
+                {openIndexGroup === "faq" && (
+                  <div className="index-body">
+                    <div className="index-sticky-col" aria-hidden="true">
+                      <span className="index-sticky-label">Questions</span>
+                      <span className="index-sticky-sub">Common setup details</span>
+                    </div>
+                    <div className="index-rows-col">
+                      {FAQ_ITEMS.map((item) => (
+                        <div key={item.q} className="index-row index-row-faq">
+                          <strong className="index-faq-q">{item.q}</strong>
+                          <p className="index-faq-a">{item.a}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="site-footer">
-        <div className="zz-container">
-          <div className="footer-top">
-            <div className="footer-brand-col">
-              <a href="#top" className="brand-link footer-brand-link">
-                <span className="brand-icon-box brand-icon-sm"><CameraDockIcon size={15} /></span>
-                <span className="brand-name">CamUP</span>
+      {/* Sticky-Reveal Full-Bleed Radiant Sunshine Footer Curtain */}
+      <footer id="downloads" className="sun-footer">
+        <div className="hud-pad footer-inner-wrap">
+          <div className="footer-grid">
+            <div className="footer-col">
+              <h2 className="footer-heading">Direct Downloads</h2>
+              <a className="btn-underlined footer-link" href={RELEASES.windows.url}>
+                Windows x64 · 80.1 MB
               </a>
-              <p className="footer-tagline">Automatic USB and cloud backup for action cameras.</p>
+              <a className="btn-underlined footer-link" href={RELEASES.arm64.url}>
+                macOS arm64 · 48.3 MB
+              </a>
+              <a className="btn-underlined footer-link" href={RELEASES.x64mac.url}>
+                macOS x86_64 · 63.4 MB
+              </a>
+              <a className="btn-underlined footer-link" href="https://github.com/eugmars825/CamUP/releases/tag/v0.3.0">
+                All v0.3.0 Release Assets
+              </a>
             </div>
 
             <div className="footer-col">
-              <h3 className="footer-heading">CamUP</h3>
-              <a href="#features">Features</a>
-              <a href="#rules">Path Rules</a>
-              <a href="#downloads">Downloads</a>
-              <a href="#questions">Questions</a>
+              <h2 className="footer-heading">Source &amp; Links</h2>
+              <a className="btn-underlined footer-link" href="https://github.com/eugmars825/CamUP">
+                GitHub Repository
+              </a>
+              <a className="btn-underlined footer-link" href="https://github.com/eugmars825/CamUP/blob/main/DESIGN.md">
+                DESIGN.md
+              </a>
+              <a className="btn-underlined footer-link" href="https://github.com/eugmars825/CamUP/blob/main/LICENSE">
+                MITNC-1.0 License
+              </a>
+              <a className="btn-underlined footer-link" href="https://github.com/eugmars825/CamUP/issues">
+                Report a Bug
+              </a>
+              <a className="btn-underlined footer-link" href="https://eugmars825.github.io/">
+                All Projects
+              </a>
+              <a className="btn-underlined footer-link" href="https://eugmars825.github.io/robots.txt">
+                robots.txt
+              </a>
             </div>
 
-            <div className="footer-col">
-              <h3 className="footer-heading">Source</h3>
-              <a href="https://github.com/eugmars825/CamUP">GitHub</a>
-              <a href="https://github.com/eugmars825/CamUP/releases/tag/v0.3.0">v0.3.0 Release</a>
-              <a href="https://github.com/eugmars825/CamUP/blob/main/DESIGN.md">DESIGN.md</a>
-              <a href="https://github.com/eugmars825/CamUP/blob/main/LICENSE">MITNC-1.0 License</a>
-            </div>
-
-            <div className="footer-col">
-              <h3 className="footer-heading">Links</h3>
-              <a href="https://eugmars825.github.io/">All Projects</a>
-              <a href="https://github.com/eugmars825/CamUP/issues">Report a bug</a>
-              <a href="https://eugmars825.github.io/robots.txt">robots.txt</a>
+            <div className="footer-setup-col">
+              <h2 className="footer-heading">Quick Setup</h2>
+              <div className="footer-os-tabs" role="tablist" aria-label="Operating system setup">
+                {(Object.keys(RELEASES) as Array<keyof typeof RELEASES>).map((key) => {
+                  const sel = key === osKey;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={sel}
+                      className={`footer-os-tab${sel ? " is-active" : ""}`}
+                      onClick={() => setOsKey(key)}
+                    >
+                      {RELEASES[key].label}
+                    </button>
+                  );
+                })}
+              </div>
+              <pre className="footer-code"><code>{activeRelease.cmd}</code></pre>
+              <div className="footer-setup-actions">
+                <span className="footer-note">Win 10/11 WebView2 &amp; macOS 13+</span>
+                <button
+                  type="button"
+                  className="footer-copy-btn"
+                  data-copy-cmd
+                  onClick={() => copyText("cmd", activeRelease.cmd)}
+                >
+                  <span>{copiedKey === "cmd" ? "Copied" : "Copy command"}</span>
+                  {copiedKey === "cmd" ? <CheckIcon size={14} /> : <ArrowRightIcon size={14} />}
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="footer-tags" aria-label="Supported environments">
-            {ENV_TAGS.map((tag) => (
-              <span key={tag} className="footer-tag">{tag}</span>
-            ))}
-          </div>
-
-          <div className="footer-fine">
-            CamUP v0.3.0 | Licensed under MITNC-1.0 (MIT-style terms excluding Anthropic, PBC).
+          <div className="footer-bottom">
+            <div className="wordmark-wrap">
+              <CamUPWordmark className="edge-wordmark footer-wordmark" />
+            </div>
+            <div className="legal-row footer-legal">
+              <span>CamUP v0.3.0 · Licensed under MITNC-1.0 (Excluding Anthropic, PBC)</span>
+              <span>Zero Telemetry · Copy-and-Keep Backup</span>
+            </div>
           </div>
         </div>
       </footer>
@@ -979,9 +1145,9 @@ export function App() {
           >
             <motion.div
               className="lightbox-dialog"
-              initial={{ opacity: 0, scale: 0.96 }}
+              initial={{ opacity: 0, scale: 0.97 }}
               animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.97 }}
+              exit={{ opacity: 0, scale: 0.98 }}
               transition={spring}
               onClick={(e) => e.stopPropagation()}
             >
@@ -989,7 +1155,7 @@ export function App() {
                 <strong>{lightboxShot.label}</strong>
                 <button
                   type="button"
-                  className="ctrl-btn"
+                  className="hairline-btn"
                   aria-label="Close preview"
                   onClick={() => setLightboxShotId(null)}
                 >

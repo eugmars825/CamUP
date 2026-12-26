@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="sun" data-material="acrylic">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,8 +13,8 @@
   <script>
     (function () {
       try {
-        var saved = localStorage.getItem("camup-site-theme");
-        var theme = saved === "light" || saved === "dark" ? saved : "dark";
+        var saved = localStorage.getItem("camup-site-sunshine-theme");
+        var theme = saved === "dusk" || saved === "sun" ? saved : "sun";
         var savedMat = localStorage.getItem("camup-site-material");
         var material = savedMat === "acrylic" || savedMat === "mica" || savedMat === "solid" ? savedMat : "acrylic";
         document.documentElement.setAttribute("data-theme", theme);

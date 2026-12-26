@@ -111,3 +111,113 @@ export function PlusIcon({ size = 18 }: IconProps) {
     </svg>
   );
 }
+
+export function SunBurstIcon({ size = 14 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="4.5" fill="currentColor" />
+      <path d="M12 1.8v3.6M12 18.6v3.6M1.8 12h3.6M18.6 12h3.6M4.79 4.79l2.55 2.55M16.66 16.66l2.55 2.55M19.21 4.79l-2.55 2.55M7.34 16.66l-2.55 2.55" stroke="currentColor" strokeWidth="2.1" strokeLinecap="square" />
+    </svg>
+  );
+}
+
+export function ArrowUpIcon({ size = 16 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true">
+      <path d="M12 19V5m0 0-6 6m6-6 6 6" />
+    </svg>
+  );
+}
+
+export function CamUPWordmark({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 1404 216"
+      preserveAspectRatio="xMidYMid meet"
+      role="img"
+      aria-label="CamUP"
+    >
+      <text
+        x="0"
+        y="196"
+        fill="currentColor"
+        fontFamily="IBM Plex Sans, system-ui, sans-serif"
+        fontWeight="700"
+        fontSize="244"
+        letterSpacing="-14"
+        textLength="1328"
+        lengthAdjust="spacingAndGlyphs"
+      >
+        CAMUP
+      </text>
+      <circle cx="1368" cy="48" r="24" fill="none" stroke="currentColor" strokeWidth="6" />
+      <text
+        x="1368"
+        y="59"
+        fill="currentColor"
+        textAnchor="middle"
+        fontFamily="IBM Plex Sans, system-ui, sans-serif"
+        fontWeight="700"
+        fontSize="28"
+      >
+        R
+      </text>
+    </svg>
+  );
+}
+
+export function MarqueeGlyph({ variant }: { variant: "sun" | "aperture" | "asterisk" | "rings" }) {
+  if (variant === "sun") {
+    return (
+      <svg className="marquee-glyph" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+        <circle cx="28" cy="28" r="10" fill="currentColor" />
+        <path d="M28 4v9M28 43v9M4 28h9M43 28h9M11.03 11.03l6.36 6.36M38.61 38.61l6.36 6.36M44.97 11.03l-6.36 6.36M17.39 38.61l-6.36 6.36" stroke="currentColor" strokeWidth="4.2" strokeLinecap="square" />
+      </svg>
+    );
+  }
+  if (variant === "aperture") {
+    return (
+      <svg className="marquee-glyph" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+        <circle cx="28" cy="28" r="21" stroke="currentColor" strokeWidth="4" />
+        <circle cx="28" cy="28" r="7.5" fill="var(--sun-accent)" />
+        <path d="M28 7v11M49 28H38M28 49V38M7 28h11" stroke="currentColor" strokeWidth="3.2" />
+      </svg>
+    );
+  }
+  if (variant === "asterisk") {
+    return (
+      <svg className="marquee-glyph" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+        <path d="M28 6v44M6 28h44M12.4 12.4l31.2 31.2M43.6 12.4 12.4 43.6M19.6 7.8l16.8 40.4M48.2 19.6 7.8 36.4" stroke="currentColor" strokeWidth="3.6" strokeLinecap="square" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="marquee-glyph" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <circle cx="28" cy="28" r="22" stroke="currentColor" strokeWidth="3.4" />
+      <circle cx="28" cy="28" r="13" stroke="currentColor" strokeWidth="3.4" />
+      <circle cx="28" cy="28" r="5" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function HeroSunAperture({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 420 420" fill="none" aria-hidden="true">
+      <circle cx="210" cy="210" r="196" fill="var(--sun-accent)" fillOpacity="0.16" />
+      <g stroke="var(--sun-accent)" strokeWidth="4" strokeLinecap="square">
+        <path d="M210 10v34M210 376v34M10 210h34M376 210h34" />
+        <path d="M68.6 68.6l24 24M327.4 327.4l24 24M351.4 68.6l-24 24M92.6 327.4l-24 24" />
+        <path d="M133.5 25.3l13 31.4M273.5 363.3l13 31.4M25.3 286.5l31.4-13M363.3 146.5l31.4-13" />
+        <path d="M286.5 25.3l-13 31.4M146.5 363.3l-13 31.4M394.7 286.5l-31.4-13M56.7 146.5l-31.4-13" />
+      </g>
+      <circle cx="210" cy="210" r="134" fill="var(--sun-accent)" />
+      <circle cx="210" cy="210" r="112" stroke="#14100B" strokeWidth="2.5" strokeDasharray="8 6" />
+      <path d="M168 168l84 0M252 168l0 84M252 252l-84 0M168 252l0-84" stroke="#14100B" strokeWidth="1.5" strokeOpacity="0.18" />
+      <path d="M210 116v58M291.4 163l-50.2 29M291.4 257l-50.2-29M210 304v-58M128.6 257l50.2-29M128.6 163l50.2 29" stroke="#14100B" strokeWidth="3.2" />
+      <circle cx="210" cy="210" r="46" fill="#14100B" />
+      <circle cx="210" cy="210" r="18" fill="var(--sun-accent-bright)" />
+      <circle cx="220" cy="200" r="6" fill="#FFF9EE" fillOpacity="0.88" />
+    </svg>
+  );
+}
