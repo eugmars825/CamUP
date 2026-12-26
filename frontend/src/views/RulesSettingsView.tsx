@@ -1,44 +1,79 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../api";
 import { previewFolderPath } from "../format";
-import type { AutostartStatus, Settings } from "../types";
-import { IconCheck } from "../components/Icons";
+import type { AutostartStatus, GlassMaterial, Settings, ThemeMode } from "../types";
+import { IconCheck, IconMoon, IconSun } from "../components/Icons";
+import { MaterialMenu } from "../components/MaterialMenu";
 
 interface RulesSettingsViewProps {
   settings: Settings;
   autostart: AutostartStatus;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+  material: GlassMaterial;
+  onChangeMaterial: (next: GlassMaterial) => void;
   onUpdated: (settings: Settings) => void;
   onAutostartUpdated: (autostart: AutostartStatus) => void;
   onNotify: (level: "info" | "success" | "warning" | "error", title: string, message?: string) => void;
 }
 
+function clampTransfers(raw: string): number {
+  const parsed = Number.parseInt(raw, 10);
+  if (Number.isNaN(parsed)) return 1;
+  return Math.max(1, Math.min(16, parsed));
+}
+
+function clampBandwidth(raw: string): number {
+  const parsed = Number.parseInt(raw, 10);
+  if (Number.isNaN(parsed)) return 0;
+  return Math.max(0, Math.min(10000, parsed));
+}
+
 export function RulesSettingsView({
   settings,
   autostart,
+  theme,
+  onToggleTheme,
+  material,
+  onChangeMaterial,
   onUpdated,
   onAutostartUpdated,
   onNotify,
 }: RulesSettingsViewProps) {
   const [draft, setDraft] = useState<Settings>(settings);
+  const [transferText, setTransferText] = useState(() => String(settings.rclone_transfers));
+  const [bwText, setBwText] = useState(() => String(settings.bandwidth_limit_mbps));
   const [saving, setSaving] = useState(false);
   const [startupBusy, setStartupBusy] = useState(false);
+
+  const parsedTransfers = clampTransfers(transferText);
+  const parsedBandwidth = clampBandwidth(bwText);
 
   const isDirty =
     draft.auto_backup_enabled !== settings.auto_backup_enabled ||
     draft.folder_template !== settings.folder_template ||
     draft.include_proxies !== settings.include_proxies ||
     draft.include_telemetry_raw !== settings.include_telemetry_raw ||
-    Number(draft.rclone_transfers) !== Number(settings.rclone_transfers) ||
-    Number(draft.bandwidth_limit_mbps) !== Number(settings.bandwidth_limit_mbps);
+    parsedTransfers !== Number(settings.rclone_transfers) ||
+    parsedBandwidth !== Number(settings.bandwidth_limit_mbps);
+
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
 
   useEffect(() => {
-    if (!isDirty) {
+    if (!isDirtyRef.current) {
       setDraft(settings);
+      setTransferText(String(settings.rclone_transfers));
+      setBwText(String(settings.bandwidth_limit_mbps));
     }
-  }, [settings, isDirty]);
+  }, [settings]);
 
   const handleSave = async (ev: FormEvent) => {
     ev.preventDefault();
+    const nextTransfers = clampTransfers(transferText);
+    const nextBandwidth = clampBandwidth(bwText);
+    setTransferText(String(nextTransfers));
+    setBwText(String(nextBandwidth));
     setSaving(true);
     try {
       const res = await api.updateSettings({
@@ -46,17 +81,25 @@ export function RulesSettingsView({
         folder_template: draft.folder_template,
         include_proxies: draft.include_proxies,
         include_telemetry_raw: draft.include_telemetry_raw,
-        rclone_transfers: Number(draft.rclone_transfers),
-        bandwidth_limit_mbps: Number(draft.bandwidth_limit_mbps),
+        rclone_transfers: nextTransfers,
+        bandwidth_limit_mbps: nextBandwidth,
       });
       onUpdated(res.settings);
       setDraft(res.settings);
+      setTransferText(String(res.settings.rclone_transfers));
+      setBwText(String(res.settings.bandwidth_limit_mbps));
       onNotify("success", "Rules saved", "Updated settings apply immediately to incoming USB cameras.");
     } catch (err) {
       onNotify("error", "Save failed", err instanceof Error ? err.message : "Could not save settings.");
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleDiscard = () => {
+    setDraft(settings);
+    setTransferText(String(settings.rclone_transfers));
+    setBwText(String(settings.bandwidth_limit_mbps));
   };
 
   const isMac = autostart.platform === "darwin";
@@ -94,12 +137,14 @@ export function RulesSettingsView({
         <div>
           <h1 className="page-title">Rules &amp; System</h1>
           <p className="page-subtitle">
-            Control USB plug-in behavior, folder organization, companion files, and Windows tray startup.
+            {isMac
+              ? "Control USB plug-in behavior, folder organization, companion files, appearance, and macOS login startup."
+              : "Control USB plug-in behavior, folder organization, companion files, appearance, and Windows tray startup."}
           </p>
         </div>
       </div>
 
-      <form className="panel" onSubmit={handleSave}>
+      <form className="panel" onSubmit={handleSave} noValidate>
         <div className="settings-row">
           <div className="settings-copy">
             <h3>Auto-backup on USB plug-in</h3>
@@ -118,21 +163,20 @@ export function RulesSettingsView({
         </div>
 
         <div className="settings-row">
-          <div className="settings-copy" style={{ flex: 1 }}>
+          <div className="settings-copy settings-copy-grow">
             <h3>Folder organization template</h3>
             <p>Exact original filenames (including paired _00_.insv, _10_.insv, and .lrv files) are preserved so editing apps stitch clips accurately.</p>
             <div className="path-preview mono">
               {previewFolderPath(draft.folder_template, "Insta360", "2026-12-21")}
             </div>
           </div>
-          <div style={{ minWidth: 220 }}>
+          <div className="settings-select-col">
             <label htmlFor="folder-template-select" className="sr-only">
               Folder template
             </label>
             <select
               id="folder-template-select"
-              className="select"
-              style={{ width: "100%" }}
+              className="select select-full"
               value={draft.folder_template}
               onChange={(ev) =>
                 setDraft((prev) => ({
@@ -188,8 +232,8 @@ export function RulesSettingsView({
             <h3>Parallel cloud transfers and speed limit</h3>
             <p>Set bandwidth limit to 0 for full upload speed. Higher concurrency speeds up multi-part shoots.</p>
           </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <div className="field" style={{ marginBottom: 0, width: 120 }}>
+          <div className="settings-num-group">
+            <div className="field field-compact field-compact-sm">
               <label htmlFor="rclone-transfers">Transfers</label>
               <input
                 id="rclone-transfers"
@@ -197,16 +241,16 @@ export function RulesSettingsView({
                 type="number"
                 min={1}
                 max={16}
-                value={draft.rclone_transfers}
-                onChange={(ev) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    rclone_transfers: Math.max(1, Math.min(16, Number(ev.target.value) || 1)),
-                  }))
-                }
+                value={transferText}
+                onChange={(ev) => setTransferText(ev.target.value)}
+                onBlur={() => {
+                  const clamped = clampTransfers(transferText);
+                  setTransferText(String(clamped));
+                  setDraft((prev) => ({ ...prev, rclone_transfers: clamped }));
+                }}
               />
             </div>
-            <div className="field" style={{ marginBottom: 0, width: 140 }}>
+            <div className="field field-compact field-compact-md">
               <label htmlFor="bw-limit">Max Mbps (0 = off)</label>
               <input
                 id="bw-limit"
@@ -214,13 +258,13 @@ export function RulesSettingsView({
                 type="number"
                 min={0}
                 max={10000}
-                value={draft.bandwidth_limit_mbps}
-                onChange={(ev) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    bandwidth_limit_mbps: Math.max(0, Number(ev.target.value) || 0),
-                  }))
-                }
+                value={bwText}
+                onChange={(ev) => setBwText(ev.target.value)}
+                onBlur={() => {
+                  const clamped = clampBandwidth(bwText);
+                  setBwText(String(clamped));
+                  setDraft((prev) => ({ ...prev, bandwidth_limit_mbps: clamped }));
+                }}
               />
             </div>
           </div>
@@ -234,18 +278,54 @@ export function RulesSettingsView({
                 type="button"
                 className="btn"
                 disabled={saving}
-                onClick={() => setDraft(settings)}
+                onClick={handleDiscard}
               >
                 Discard
               </button>
             </>
           ) : null}
-          <button type="submit" className="btn btn-primary" disabled={saving}>
+          <button type="submit" className="btn btn-primary" disabled={!isDirty || saving}>
             <IconCheck />
             <span>{saving ? "Saving..." : "Save Rules"}</span>
           </button>
         </div>
       </form>
+
+      <section className="section-block panel" aria-labelledby="appearance-heading">
+        <h2 id="appearance-heading" className="section-heading">
+          Appearance
+        </h2>
+        <div className="settings-row appearance-row">
+          <div className="settings-copy">
+            <h3>Color theme</h3>
+            <p>Current mode: {theme === "dark" ? "Darkroom" : "Daylight"}. Applies immediately and persists across restarts.</p>
+          </div>
+          <div className="appearance-controls">
+            <button
+              type="button"
+              className="btn"
+              onClick={onToggleTheme}
+            >
+              {theme === "dark" ? <IconSun /> : <IconMoon />}
+              <span>{theme === "dark" ? "Switch to Daylight" : "Switch to Darkroom"}</span>
+            </button>
+          </div>
+        </div>
+        <div className="settings-row appearance-row">
+          <div className="settings-copy">
+            <h3>Glass material</h3>
+            <p>Choose window surface translucency between Mica, Mica Alt, Acrylic, and Solid studio.</p>
+          </div>
+          <div className="appearance-controls">
+            <MaterialMenu
+              value={material}
+              onChange={onChangeMaterial}
+              placement="down"
+              id="settings-material-menu"
+            />
+          </div>
+        </div>
+      </section>
 
       <section className="section-block panel" aria-labelledby="windows-tray-heading">
         <div className="settings-row">

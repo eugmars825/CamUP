@@ -190,7 +190,7 @@ def check_b_playwright_full_e2e() -> None:
                 assert page.get_attribute("html", "data-theme") == "dark"
                 page.get_by_role("button", name="Switch to Daylight light theme").click()
                 assert page.get_attribute("html", "data-theme") == "light"
-                assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(246, 244, 239)"
+                assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(245, 242, 236)"
                 page.get_by_role("button", name="Switch to Darkroom dark theme").click()
                 assert page.get_attribute("html", "data-theme") == "dark"
                 print("PASS [Check B] Theme toggle Darkroom <-> Daylight")

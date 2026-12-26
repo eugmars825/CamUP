@@ -11,7 +11,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
   return (
     <div className="toast-stack" role="status" aria-live="polite">
       {toasts.map((toast) => (
-        <div key={toast.id} className="toast">
+        <div key={toast.id} className={`toast toast-${toast.level}`}>
           {toast.level === "error" || toast.level === "warning" ? (
             <IconAlert />
           ) : (

@@ -170,6 +170,138 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(res.json(), {"shown": True})
                 self.assertEqual(len(called), 1)
 
+    def test_window_appearance_route_and_backdrop_map(self) -> None:
+        from backend.desktop import DWMSBT_MAP, apply_win32_backdrop
+
+        self.assertEqual(
+            DWMSBT_MAP,
+            {"solid": 1, "mica": 2, "acrylic": 3, "mica_alt": 4},
+        )
+        self.assertFalse(apply_win32_backdrop(0, "dark", "mica"))
+        self.assertFalse(apply_win32_backdrop(1234, "dark", "invalid"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {
+                "CAMUP_DATA_DIR": str(Path(tmp) / "data"),
+                "CAMUP_DISABLE_USB_WATCHER": "1",
+            }
+            calls: list[tuple[str, str]] = []
+
+            def _apply(theme: str, material: str) -> dict[str, object]:
+                calls.append((theme, material))
+                return {
+                    "applied": True,
+                    "native_backdrop": True,
+                    "custom_chrome": True,
+                    "maximized": False,
+                    "platform": "win32",
+                    "theme": theme,
+                    "material": material,
+                }
+
+            control_calls: list[str] = []
+
+            def _control(action: str) -> dict[str, object]:
+                control_calls.append(action)
+                return {
+                    "ok": True,
+                    "action": action,
+                    "maximized": action == "toggle_maximize",
+                }
+
+            with patch.dict(os.environ, env, clear=False):
+                app = create_app(on_apply_appearance=_apply, on_window_control=_control)
+                client = TestClient(app)
+
+                ok = client.post("/api/window/appearance", json={"theme": "light", "material": "acrylic"})
+                self.assertEqual(ok.status_code, 200)
+                self.assertEqual(
+                    ok.json(),
+                    {
+                        "applied": True,
+                        "native_backdrop": True,
+                        "custom_chrome": True,
+                        "maximized": False,
+                        "platform": "win32",
+                        "theme": "light",
+                        "material": "acrylic",
+                    },
+                )
+                self.assertEqual(calls, [("light", "acrylic")])
+
+                bad_theme = client.post("/api/window/appearance", json={"theme": "sepia", "material": "mica"})
+                self.assertEqual(bad_theme.status_code, 422)
+
+                bad_mat = client.post("/api/window/appearance", json={"theme": "dark", "material": "glass"})
+                self.assertEqual(bad_mat.status_code, 422)
+
+                cross = client.post(
+                    "/api/window/appearance",
+                    json={"theme": "dark", "material": "mica"},
+                    headers={"Origin": "https://evil.example"},
+                )
+                self.assertEqual(cross.status_code, 403)
+
+                for action in (
+                    "minimize",
+                    "toggle_maximize",
+                    "close",
+                    "drag",
+                    "resize_top",
+                    "resize_top_left",
+                    "resize_top_right",
+                ):
+                    ctrl = client.post("/api/window/control", json={"action": action})
+                    self.assertEqual(ctrl.status_code, 200)
+                    self.assertEqual(
+                        ctrl.json(),
+                        {
+                            "ok": True,
+                            "action": action,
+                            "maximized": action == "toggle_maximize",
+                        },
+                    )
+                self.assertEqual(
+                    control_calls,
+                    [
+                        "minimize",
+                        "toggle_maximize",
+                        "close",
+                        "drag",
+                        "resize_top",
+                        "resize_top_left",
+                        "resize_top_right",
+                    ],
+                )
+                bad_ctrl = client.post("/api/window/control", json={"action": "explode"})
+                self.assertEqual(bad_ctrl.status_code, 422)
+                cross_ctrl = client.post(
+                    "/api/window/control",
+                    json={"action": "minimize"},
+                    headers={"Origin": "https://evil.example"},
+                )
+                self.assertEqual(cross_ctrl.status_code, 403)
+
+                default_app = create_app()
+                default_client = TestClient(default_app)
+                fallback = default_client.post("/api/window/appearance", json={"theme": "dark", "material": "mica_alt"})
+                self.assertEqual(fallback.status_code, 200)
+                body = fallback.json()
+                self.assertFalse(body["applied"])
+                self.assertFalse(body["native_backdrop"])
+                self.assertFalse(body["custom_chrome"])
+                self.assertFalse(body["maximized"])
+                self.assertEqual(body["theme"], "dark")
+                self.assertEqual(body["material"], "mica_alt")
+                self.assertIn("platform", body)
+
+                fallback_ctrl = default_client.post("/api/window/control", json={"action": "minimize"})
+                self.assertEqual(fallback_ctrl.status_code, 200)
+                self.assertEqual(
+                    fallback_ctrl.json(),
+                    {"ok": False, "action": "minimize", "maximized": False},
+                )
+
     def test_security_guards_csv_sanitization_and_readonly_check(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

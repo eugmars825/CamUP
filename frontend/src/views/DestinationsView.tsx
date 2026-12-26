@@ -297,7 +297,7 @@ export function DestinationsView({ destinations, onRefresh, onNotify }: Destinat
                     {dest.last_checked_at ? ` | Checked ${formatTimestamp(dest.last_checked_at)}` : ""}
                   </div>
                   {msg ? (
-                    <div className="registry-sub" style={{ color: msg.ok ? "var(--status-success)" : "var(--status-error)" }}>
+                    <div className={`registry-sub ${msg.ok ? "text-status-success" : "text-status-error"}`}>
                       {msg.text}
                     </div>
                   ) : null}
@@ -434,7 +434,7 @@ export function DestinationsView({ destinations, onRefresh, onNotify }: Destinat
               {paramFields.length > 0 ? (
                 <div className="provider-params-grid">
                   {paramFields.map((field) => (
-                    <div key={field.key} className="field" style={{ marginBottom: 0 }}>
+                    <div key={field.key} className="field field-compact">
                       <label htmlFor={`dest-param-${field.key}`}>
                         {field.label}
                         {field.required ? " *" : ""}
@@ -463,11 +463,10 @@ export function DestinationsView({ destinations, onRefresh, onNotify }: Destinat
 
           <div className="field">
             <label htmlFor="dest-path">{provider === "local" ? "Local folder path" : "Remote folder path"}</label>
-            <div style={{ display: "flex", gap: 8 }}>
+            <div className="input-row">
               <input
                 id="dest-path"
-                className="input mono"
-                style={{ flex: 1, minWidth: 0 }}
+                className="input mono input-grow"
                 type="text"
                 placeholder={provider === "local" ? "D:\\Backups\\CamUP" : "CamUP"}
                 value={targetPath}

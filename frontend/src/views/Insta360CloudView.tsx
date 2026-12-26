@@ -21,12 +21,14 @@ import {
   IconVideo,
 } from "../components/Icons";
 import { MediaPreviewModal } from "../components/MediaPreviewModal";
+import { TransferProgressCard } from "../components/TransferProgressCard";
 
 interface Insta360CloudViewProps {
   destinations: Destination[];
   jobs: BackupJob[];
   liveItem: LiveItemProgress | null;
   onRefreshState: () => Promise<void>;
+  onNavigateDestinations: () => void;
   onNotify: (level: "info" | "success" | "warning" | "error", title: string, message?: string) => void;
 }
 
@@ -90,6 +92,7 @@ export function Insta360CloudView({
   jobs,
   liveItem,
   onRefreshState,
+  onNavigateDestinations,
   onNotify,
 }: Insta360CloudViewProps) {
   const [status, setStatus] = useState<CloudStatus | null>(null);
@@ -355,6 +358,18 @@ export function Insta360CloudView({
         </div>
       </div>
 
+      {destinations.length === 0 ? (
+        <div className="inline-banner warning" role="alert">
+          <IconAlert />
+          <div>
+            <strong>No backup destination configured.</strong> Add a Google Drive remote or local backup folder before transferring cloud media.{" "}
+            <button type="button" className="btn-link" onClick={onNavigateDestinations}>
+              Open Destinations
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {statusError ? (
         <div className="inline-banner error" role="alert">
           <IconAlert />
@@ -367,7 +382,7 @@ export function Insta360CloudView({
       <section className="panel" aria-labelledby="cloud-session-heading">
         <div className="device-top">
           <div>
-            <h2 id="cloud-session-heading" className="section-heading" style={{ marginBottom: 4 }}>
+            <h2 id="cloud-session-heading" className="section-heading heading-tight">
               Account Session
             </h2>
             {loadingStatus ? (
@@ -378,7 +393,7 @@ export function Insta360CloudView({
               <p className="device-meta">{status?.message || "Not signed in."}</p>
             )}
             {status?.staging_dir ? (
-              <p className="device-meta mono" style={{ marginTop: 6 }}>
+              <p className="device-meta mono meta-spaced">
                 Staging: {status.staging_dir}
                 {status.staging_free_bytes !== null && status.staging_free_bytes !== undefined
                   ? ` (${formatBytes(status.staging_free_bytes)} free)`
@@ -395,7 +410,7 @@ export function Insta360CloudView({
         </div>
 
         {!loadingStatus && status && !status.authenticated ? (
-          <div style={{ marginTop: 14 }}>
+          <div className="actions-spaced">
             <button
               type="button"
               className="btn btn-primary"
@@ -409,67 +424,35 @@ export function Insta360CloudView({
       </section>
 
       {activeCloudJob ? (
-        <section className="section-block panel" aria-labelledby="active-cloud-transfer-title">
-          <div className="device-top" style={{ marginBottom: 12 }}>
-            <div>
-              <h2 id="active-cloud-transfer-title" className="section-heading" style={{ marginBottom: 2 }}>
-                Active Cloud Transfer
-              </h2>
-              <div className="device-meta">
-                {liveItem && liveItem.job_id === activeCloudJob.id
-                  ? `${statusLabel(liveItem.status)}: ${liveItem.file_name} to ${liveItem.destination}`
-                  : activeCloudJob.device_label}
-              </div>
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm btn-danger"
-              onClick={() => handleCancelJob(activeCloudJob.id)}
-            >
-              Stop Transfer
-            </button>
-          </div>
-          <div
-            className="progress-track"
-            role="progressbar"
-            aria-valuenow={progressPct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
-            <div className="progress-fill" style={{ width: `${progressPct}%` }} />
-          </div>
-          <div className="device-metrics tabular" style={{ marginTop: 12 }}>
-            <div>
-              <strong>{progressPct}%</strong>
-              <span>Progress</span>
-            </div>
-            <div>
-              <strong>
-                {activeCloudJob.completed_files + activeCloudJob.skipped_files} / {activeCloudJob.total_files}
-              </strong>
-              <span>Items processed</span>
-            </div>
-            <div>
-              <strong>{formatBytes(activeCloudJob.transferred_bytes)}</strong>
-              <span>Verified bytes</span>
-            </div>
-            <div>
-              <strong>{formatSpeed(activeCloudJob.speed_bps)}</strong>
-              <span>Speed</span>
-            </div>
-            {activeCloudJob.failed_files > 0 ? (
-              <div>
-                <strong>{activeCloudJob.failed_files}</strong>
-                <span>Failed</span>
-              </div>
-            ) : null}
-          </div>
-        </section>
+        <TransferProgressCard
+          id="active-cloud-transfer-title"
+          title="Active Cloud Transfer"
+          subtitle={
+            liveItem && liveItem.job_id === activeCloudJob.id
+              ? `${statusLabel(liveItem.status)}: ${liveItem.file_name} to ${liveItem.destination}`
+              : activeCloudJob.device_label
+          }
+          percent={progressPct}
+          metrics={[
+            { label: "Progress", value: `${progressPct}%` },
+            {
+              label: "Items processed",
+              value: `${activeCloudJob.completed_files + activeCloudJob.skipped_files} / ${activeCloudJob.total_files}`,
+            },
+            { label: "Verified bytes", value: formatBytes(activeCloudJob.transferred_bytes) },
+            { label: "Speed", value: formatSpeed(activeCloudJob.speed_bps) },
+            ...(activeCloudJob.failed_files > 0
+              ? [{ label: "Failed", value: String(activeCloudJob.failed_files) }]
+              : []),
+          ]}
+          onCancel={() => handleCancelJob(activeCloudJob.id)}
+          cancelLabel="Stop Transfer"
+        />
       ) : lastCloudJob ? (
         <section className="section-block panel" aria-labelledby="last-cloud-job-title">
           <div className="device-top">
             <div>
-              <h2 id="last-cloud-job-title" className="section-heading" style={{ marginBottom: 4 }}>
+              <h2 id="last-cloud-job-title" className="section-heading heading-tight">
                 Last Cloud Run
               </h2>
               <p className="device-meta tabular">
@@ -477,7 +460,7 @@ export function Insta360CloudView({
                 {lastCloudJob.failed_files > 0 ? `, ${lastCloudJob.failed_files} failed` : ""} ({formatBytes(lastCloudJob.transferred_bytes)})
               </p>
               {lastCloudJob.error_message ? (
-                <p className="device-meta" style={{ color: "var(--status-error)", marginTop: 4 }}>
+                <p className="device-meta meta-spaced text-status-error">
                   {lastCloudJob.error_message}
                 </p>
               ) : null}
@@ -491,14 +474,14 @@ export function Insta360CloudView({
       ) : null}
 
       <section className="section-block panel" aria-labelledby="cloud-clips-heading">
-        <div style={{ marginBottom: 14 }}>
-          <h2 id="cloud-clips-heading" className="section-heading" style={{ marginBottom: 4 }}>
+        <div>
+          <h2 id="cloud-clips-heading" className="section-heading heading-tight">
             Cloud Clips &amp; Images
           </h2>
           <div className="device-meta mono">Destination path: {previewPath}</div>
         </div>
 
-        <div className="filters-bar" style={{ marginBottom: 16 }}>
+        <div className="filters-bar filters-spaced">
           <label htmlFor="cloud-region" className="sr-only">
             Cloud region
           </label>
@@ -677,7 +660,7 @@ export function Insta360CloudView({
               </div>
             </div>
 
-            <p className="device-meta tabular" style={{ margin: "0 0 12px" }}>
+            <p className="device-meta tabular summary-line">
               Region: {activeRegion || region} | Showing {visibleClips.length} of {filteredClips.length} item(s)
               {totalApprox > 0 ? ` | Approx. ${formatBytes(totalApprox)}` : " | Exact sizes load on preview or transfer"}
             </p>
@@ -686,6 +669,17 @@ export function Insta360CloudView({
               <div className="empty-state">
                 <h3>No items match this filter</h3>
                 <p>Switch back to All or clear the search box to see the rest of your cloud library.</p>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setMediaFilter("all");
+                    setClipFilter("");
+                    setShowAllClips(false);
+                  }}
+                >
+                  Clear Filters
+                </button>
               </div>
             ) : viewMode === "grid" ? (
               <div className="media-grid">
@@ -804,7 +798,7 @@ export function Insta360CloudView({
             )}
 
             {filteredClips.length > visibleClips.length ? (
-              <div style={{ marginTop: 14 }}>
+              <div className="actions-spaced">
                 <button type="button" className="btn btn-sm" onClick={() => setShowAllClips(true)}>
                   Show all {filteredClips.length} items
                 </button>

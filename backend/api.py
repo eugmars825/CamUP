@@ -6,6 +6,7 @@ import asyncio
 import csv
 import io
 import json
+import sys
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -31,6 +32,8 @@ from .models import (
     DestinationUpdate,
     FolderIngestRequest,
     SettingsUpdate,
+    WindowAppearanceUpdate,
+    WindowControlRequest,
 )
 from .rclone_service import RcloneService, validate_remote_name
 from .usb_watcher import ConnectedDevice, USBWatcher
@@ -122,6 +125,8 @@ def create_app(
     on_notify: Any = None,
     on_show_window: Any = None,
     on_pick_folder: Any = None,
+    on_apply_appearance: Any = None,
+    on_window_control: Any = None,
 ) -> FastAPI:
     ctx = AppContext(on_notify=on_notify)
 
@@ -188,6 +193,26 @@ def create_app(
         if on_show_window is None:
             return {"shown": False}
         return {"shown": bool(on_show_window())}
+
+    @app.post("/api/window/appearance")
+    def apply_window_appearance(payload: WindowAppearanceUpdate) -> dict[str, Any]:
+        if on_apply_appearance is None:
+            return {
+                "applied": False,
+                "native_backdrop": False,
+                "custom_chrome": False,
+                "maximized": False,
+                "platform": sys.platform,
+                "theme": payload.theme,
+                "material": payload.material,
+            }
+        return dict(on_apply_appearance(payload.theme, payload.material))
+
+    @app.post("/api/window/control")
+    def control_window(payload: WindowControlRequest) -> dict[str, Any]:
+        if on_window_control is None:
+            return {"ok": False, "action": payload.action, "maximized": False}
+        return dict(on_window_control(payload.action))
 
     @app.post("/api/system/pick-folder")
     def pick_folder() -> dict[str, str]:

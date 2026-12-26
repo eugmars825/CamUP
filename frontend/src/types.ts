@@ -2,6 +2,8 @@ export type ViewId = "dock" | "destinations" | "cloud" | "history" | "settings";
 
 export type ThemeMode = "dark" | "light";
 
+export type GlassMaterial = "mica" | "mica_alt" | "acrylic" | "solid";
+
 export interface ConnectedDevice {
   drive_id: string;
   root_path: string;

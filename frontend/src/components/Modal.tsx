@@ -30,16 +30,20 @@ export function Modal({ open, title, onClose, wide = false, children }: ModalPro
     openModalStack.push(modalId);
     triggerRef.current = document.activeElement as HTMLElement | null;
 
-    const focusTimer = window.setTimeout(() => {
-      const firstInput = cardRef.current?.querySelector<HTMLElement>(
+    const focusFrame = window.requestAnimationFrame(() => {
+      const card = cardRef.current;
+      if (!card || card.contains(document.activeElement)) {
+        return;
+      }
+      const firstInput = card.querySelector<HTMLElement>(
         "input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled):not([data-modal-close])"
       );
       if (firstInput) {
         firstInput.focus();
       } else {
-        cardRef.current?.querySelector<HTMLElement>("[data-modal-close]")?.focus();
+        card.querySelector<HTMLElement>("[data-modal-close]")?.focus();
       }
-    }, 20);
+    });
 
     const onKey = (ev: KeyboardEvent) => {
       if (openModalStack[openModalStack.length - 1] !== modalId) {
@@ -75,7 +79,7 @@ export function Modal({ open, title, onClose, wide = false, children }: ModalPro
     };
     window.addEventListener("keydown", onKey, true);
     return () => {
-      window.clearTimeout(focusTimer);
+      window.cancelAnimationFrame(focusFrame);
       window.removeEventListener("keydown", onKey, true);
       const idx = openModalStack.lastIndexOf(modalId);
       if (idx >= 0) {

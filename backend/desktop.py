@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
 import sys
 import threading
@@ -12,6 +13,146 @@ from .config import get_data_dir
 from .tray import ensure_tray_icon
 
 WINDOW_TITLE = "CamUP"
+
+DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+DWMWA_WINDOW_CORNER_PREFERENCE = 33
+DWMWA_SYSTEMBACKDROP_TYPE = 38
+DWMWCP_ROUND = 2
+# DWM backdrop values: 1=none, 2=Mica, 3=Acrylic, 4=Mica Alt.
+DWMSBT_MAP: dict[str, int] = {
+    "solid": 1,
+    "mica": 2,
+    "acrylic": 3,
+    "mica_alt": 4,
+}
+
+GWLP_WNDPROC = -4
+GWL_STYLE = -16
+WS_SYSMENU = 0x00080000
+WM_DESTROY = 0x0002
+WM_NCCALCSIZE = 0x0083
+WM_NCLBUTTONDOWN = 0x00A1
+HTCAPTION = 2
+HTTOP = 12
+HTTOPLEFT = 13
+HTTOPRIGHT = 14
+SM_CXSIZEFRAME = 32
+SM_CYSIZEFRAME = 33
+SM_CXPADDEDBORDER = 92
+SW_MINIMIZE = 6
+SW_MAXIMIZE = 3
+SW_RESTORE = 9
+# SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE (never shows hidden windows).
+SWP_CUSTOM_FRAME_FLAGS = 0x0037
+_NC_HIT_MAP: dict[str, int] = {
+    "drag": HTCAPTION,
+    "resize_top": HTTOP,
+    "resize_top_left": HTTOPLEFT,
+    "resize_top_right": HTTOPRIGHT,
+}
+
+
+class _DwmMargins(ctypes.Structure):
+    _fields_ = [
+        ("cxLeftWidth", ctypes.c_int),
+        ("cxRightWidth", ctypes.c_int),
+        ("cyTopHeight", ctypes.c_int),
+        ("cyBottomHeight", ctypes.c_int),
+    ]
+
+
+class _Rect(ctypes.Structure):
+    _fields_ = [
+        ("left", ctypes.c_long),
+        ("top", ctypes.c_long),
+        ("right", ctypes.c_long),
+        ("bottom", ctypes.c_long),
+    ]
+
+
+class _NcCalcSizeParams(ctypes.Structure):
+    _fields_ = [
+        ("rgrc", _Rect * 3),
+        ("lppos", ctypes.c_void_p),
+    ]
+
+
+def apply_win32_backdrop(hwnd: int, theme: str, material: str) -> bool:
+    """Apply Windows 11 immersive dark mode and system backdrop to a window handle."""
+    if sys.platform != "win32" or not hwnd:
+        return False
+    backdrop_value = DWMSBT_MAP.get(material)
+    if backdrop_value is None:
+        return False
+    try:
+        from ctypes import wintypes
+
+        dwmapi = ctypes.windll.dwmapi
+        set_attr = dwmapi.DwmSetWindowAttribute
+        set_attr.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+        set_attr.restype = ctypes.c_long
+
+        extend_frame = dwmapi.DwmExtendFrameIntoClientArea
+        extend_frame.argtypes = [wintypes.HWND, ctypes.POINTER(_DwmMargins)]
+        extend_frame.restype = ctypes.c_long
+
+        # Set class brush to BLACK_BRUSH so WM_ERASEBKGND stays transparent under DWM.
+        try:
+            user32 = ctypes.windll.user32
+            gdi32 = ctypes.windll.gdi32
+            gdi32.GetStockObject.argtypes = [ctypes.c_int]
+            gdi32.GetStockObject.restype = ctypes.c_void_p
+            black_brush = gdi32.GetStockObject(4)
+            gclp_hbrbackground = -10
+            if hasattr(user32, "SetClassLongPtrW"):
+                user32.SetClassLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
+                user32.SetClassLongPtrW.restype = ctypes.c_void_p
+                user32.SetClassLongPtrW(hwnd, gclp_hbrbackground, black_brush)
+            else:
+                user32.SetClassLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
+                user32.SetClassLongW.restype = ctypes.c_long
+                user32.SetClassLongW(hwnd, gclp_hbrbackground, int(black_brush or 0))
+        except Exception:
+            pass
+
+        # Keep the extended frame active so toggling materials avoids a resize flash.
+        margins = _DwmMargins(-1, -1, -1, -1)
+        extend_frame(hwnd, ctypes.byref(margins))
+
+        dark_value = ctypes.c_int(1 if theme == "dark" else 0)
+        hr_dark = set_attr(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            ctypes.byref(dark_value),
+            ctypes.sizeof(dark_value),
+        )
+        backdrop_c = ctypes.c_int(backdrop_value)
+        hr_backdrop = set_attr(
+            hwnd,
+            DWMWA_SYSTEMBACKDROP_TYPE,
+            ctypes.byref(backdrop_c),
+            ctypes.sizeof(backdrop_c),
+        )
+        # Round window corners on Windows 11 for clean glass framing.
+        corner_c = ctypes.c_int(DWMWCP_ROUND)
+        set_attr(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ctypes.byref(corner_c), ctypes.sizeof(corner_c))
+        try:
+            user32 = ctypes.windll.user32
+            user32.IsWindowVisible.argtypes = [wintypes.HWND]
+            user32.IsWindowVisible.restype = wintypes.BOOL
+            if user32.IsWindowVisible(hwnd):
+                user32.InvalidateRect.argtypes = [wintypes.HWND, ctypes.c_void_p, wintypes.BOOL]
+                user32.InvalidateRect.restype = wintypes.BOOL
+                user32.InvalidateRect(hwnd, None, True)
+                user32.RedrawWindow.argtypes = [wintypes.HWND, ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT]
+                user32.RedrawWindow.restype = wintypes.BOOL
+                # RDW_INVALIDATE (0x1) | RDW_ERASE (0x4) | RDW_FRAME (0x400) | RDW_ALLCHILDREN (0x80)
+                user32.RedrawWindow(hwnd, None, None, 0x0485)
+        except Exception:
+            pass
+        return hr_dark == 0 and hr_backdrop == 0
+    except Exception:
+        return False
 
 
 class DesktopWindow:
@@ -25,6 +166,7 @@ class DesktopWindow:
     ) -> None:
         self.url = url
         self.start_hidden = start_hidden
+        self._allow_show = not start_hidden
         self._on_hide_to_tray = on_hide_to_tray
         self._notified_tray_hide = False
         self._window = None
@@ -32,6 +174,26 @@ class DesktopWindow:
         self._icon_path: Path = ensure_tray_icon()
         self._hicon_small: int | None = None
         self._hicon_big: int | None = None
+        self._theme = "dark"
+        self._material = "mica"
+        self._wv_hooked = False
+        self._custom_chrome_hwnd = 0
+        self._wndproc_cb = None
+        self._old_wndproc = None
+
+    def _get_win32_hwnd(self) -> int:
+        if sys.platform != "win32":
+            return 0
+        if self._window is not None:
+            try:
+                native = getattr(self._window, "native", None)
+                if native is not None:
+                    handle = int(native.Handle.ToInt64())
+                    if handle:
+                        return handle
+            except Exception:
+                pass
+        return self._find_own_hwnd()
 
     def _find_own_hwnd(self) -> int:
         if sys.platform != "win32":
@@ -62,7 +224,7 @@ class DesktopWindow:
             import win32con
             import win32gui
 
-            hwnd = self._find_own_hwnd()
+            hwnd = self._get_win32_hwnd()
             if not hwnd:
                 return
             if not self._hicon_small:
@@ -90,18 +252,353 @@ class DesktopWindow:
         except Exception:
             pass
 
+    def _ensure_win32_glass_canvas(self) -> None:
+        if sys.platform != "win32" or self._window is None:
+            return
+        try:
+            from System import Action
+            from System.Drawing import Color
+            from webview.platforms.winforms import BrowserView
+
+            form = getattr(self._window, "native", None) or BrowserView.instances.get(self._window.uid)
+            if form is None:
+                return
+
+            def _apply_canvas() -> None:
+                form.BackColor = Color.Black
+                wv = getattr(form, "webview", None) or getattr(getattr(form, "browser", None), "webview", None)
+                if wv is not None:
+                    wv.BackColor = Color.Black
+                    wv.DefaultBackgroundColor = Color.Transparent
+                    if not self._allow_show:
+                        browser = getattr(form, "browser", None)
+                        nav_cb = getattr(browser, "on_navigation_start", None)
+                        if nav_cb is not None:
+                            try:
+                                wv.NavigationStarting -= nav_cb
+                            except Exception:
+                                pass
+                    if not self._wv_hooked:
+                        self._wv_hooked = True
+
+                        def _on_wv_ready(_sender: object, _args: object) -> None:
+                            try:
+                                wv.BackColor = Color.Black
+                                wv.DefaultBackgroundColor = Color.Transparent
+                                hwnd_inner = self._get_win32_hwnd()
+                                if hwnd_inner:
+                                    apply_win32_backdrop(hwnd_inner, self._theme, self._material)
+                            except Exception:
+                                pass
+
+                        wv.CoreWebView2InitializationCompleted += _on_wv_ready
+
+            if form.InvokeRequired:
+                form.Invoke(Action(_apply_canvas))
+            else:
+                _apply_canvas()
+        except Exception:
+            pass
+
+    def _restore_win32_wndproc(self) -> None:
+        if sys.platform != "win32":
+            return
+        hwnd = self._custom_chrome_hwnd
+        old_proc = self._old_wndproc
+        if not hwnd or not old_proc:
+            return
+        try:
+            from ctypes import wintypes
+
+            user32 = ctypes.windll.user32
+            user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
+            user32.SetWindowLongPtrW.restype = ctypes.c_void_p
+            user32.SetWindowLongPtrW(hwnd, GWLP_WNDPROC, old_proc)
+        except Exception:
+            pass
+        self._custom_chrome_hwnd = 0
+        self._old_wndproc = None
+        self._wndproc_cb = None
+
+    def _install_win32_custom_chrome(self, hwnd: int) -> bool:
+        if sys.platform != "win32" or not hwnd:
+            return False
+        try:
+            from ctypes import wintypes
+
+            user32 = ctypes.windll.user32
+            user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+            user32.GetWindowLongW.restype = ctypes.c_long
+            user32.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
+            user32.SetWindowLongW.restype = ctypes.c_long
+            user32.SetWindowPos.argtypes = [
+                wintypes.HWND,
+                wintypes.HWND,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                wintypes.UINT,
+            ]
+            user32.SetWindowPos.restype = wintypes.BOOL
+
+            def _strip_sysmenu() -> bool:
+                style = int(user32.GetWindowLongW(hwnd, GWL_STYLE))
+                if style & WS_SYSMENU:
+                    user32.SetWindowLongW(hwnd, GWL_STYLE, style & ~WS_SYSMENU)
+                    return True
+                return False
+
+            if self._custom_chrome_hwnd == hwnd and self._old_wndproc:
+                if _strip_sysmenu():
+                    user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, SWP_CUSTOM_FRAME_FLAGS)
+                return True
+
+            if not hasattr(user32, "SetWindowLongPtrW"):
+                return False
+
+            user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
+            user32.SetWindowLongPtrW.restype = ctypes.c_void_p
+            user32.CallWindowProcW.argtypes = [
+                ctypes.c_void_p,
+                wintypes.HWND,
+                wintypes.UINT,
+                ctypes.c_size_t,
+                ctypes.c_ssize_t,
+            ]
+            user32.CallWindowProcW.restype = ctypes.c_ssize_t
+            user32.IsZoomed.argtypes = [wintypes.HWND]
+            user32.IsZoomed.restype = wintypes.BOOL
+
+            has_dpi_fn = hasattr(user32, "GetDpiForWindow") and hasattr(user32, "GetSystemMetricsForDpi")
+            if has_dpi_fn:
+                user32.GetDpiForWindow.argtypes = [wintypes.HWND]
+                user32.GetDpiForWindow.restype = wintypes.UINT
+                user32.GetSystemMetricsForDpi.argtypes = [ctypes.c_int, wintypes.UINT]
+                user32.GetSystemMetricsForDpi.restype = ctypes.c_int
+            else:
+                user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+                user32.GetSystemMetrics.restype = ctypes.c_int
+
+            wndproc_type = ctypes.WINFUNCTYPE(
+                ctypes.c_ssize_t,
+                wintypes.HWND,
+                wintypes.UINT,
+                ctypes.c_size_t,
+                ctypes.c_ssize_t,
+            )
+
+            self._restore_win32_wndproc()
+
+            def _metric(h: int, index: int) -> int:
+                if has_dpi_fn:
+                    dpi = user32.GetDpiForWindow(h) or 96
+                    return int(user32.GetSystemMetricsForDpi(index, dpi))
+                return int(user32.GetSystemMetrics(index))
+
+            def _wndproc(h: int, msg: int, wp: int, lp: int) -> int:
+                old_proc = self._old_wndproc
+                if msg == WM_NCCALCSIZE and wp:
+                    params = ctypes.cast(lp, ctypes.POINTER(_NcCalcSizeParams)).contents
+                    pad = _metric(h, SM_CXPADDEDBORDER)
+                    fx = _metric(h, SM_CXSIZEFRAME) + pad
+                    fy = _metric(h, SM_CYSIZEFRAME) + pad
+                    params.rgrc[0].left += fx
+                    params.rgrc[0].right -= fx
+                    params.rgrc[0].bottom -= fy
+                    if user32.IsZoomed(h):
+                        params.rgrc[0].top += fy
+                    return 0
+                if msg == WM_DESTROY and old_proc:
+                    try:
+                        user32.SetWindowLongPtrW(h, GWLP_WNDPROC, old_proc)
+                    except Exception:
+                        pass
+                    self._custom_chrome_hwnd = 0
+                    self._old_wndproc = None
+                    self._wndproc_cb = None
+                    return int(user32.CallWindowProcW(old_proc, h, msg, wp, lp))
+                if old_proc:
+                    return int(user32.CallWindowProcW(old_proc, h, msg, wp, lp))
+                return 0
+
+            cb = wndproc_type(_wndproc)
+            old_proc = user32.SetWindowLongPtrW(hwnd, GWLP_WNDPROC, cb)
+            if not old_proc:
+                return False
+            self._wndproc_cb = cb
+            self._old_wndproc = old_proc
+            self._custom_chrome_hwnd = hwnd
+            _strip_sysmenu()
+            user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, SWP_CUSTOM_FRAME_FLAGS)
+            return True
+        except Exception:
+            self._custom_chrome_hwnd = 0
+            self._old_wndproc = None
+            self._wndproc_cb = None
+            return False
+
+    def _hide_to_tray(self) -> None:
+        if self._window is None:
+            return
+        self._allow_show = False
+        self._window.transparent = False
+        self._window.hide()
+        if not self._notified_tray_hide and self._on_hide_to_tray:
+            self._notified_tray_hide = True
+            self._on_hide_to_tray()
+
+    def apply_appearance(self, theme: str, material: str) -> dict[str, object]:
+        self._theme = theme
+        self._material = material
+        if sys.platform == "win32":
+            self._ensure_win32_glass_canvas()
+            hwnd = self._get_win32_hwnd()
+            custom_chrome = bool(hwnd) and self._install_win32_custom_chrome(hwnd)
+            ok = bool(hwnd) and apply_win32_backdrop(hwnd, theme, material)
+            maximized = False
+            if hwnd:
+                try:
+                    from ctypes import wintypes
+
+                    user32 = ctypes.windll.user32
+                    user32.IsZoomed.argtypes = [wintypes.HWND]
+                    user32.IsZoomed.restype = wintypes.BOOL
+                    maximized = bool(user32.IsZoomed(hwnd))
+                except Exception:
+                    maximized = False
+            return {
+                "applied": ok,
+                "native_backdrop": ok,
+                "custom_chrome": custom_chrome,
+                "maximized": maximized,
+                "platform": sys.platform,
+                "theme": theme,
+                "material": material,
+            }
+        if sys.platform == "darwin":
+            applied = False
+            try:
+                import AppKit
+
+                app = AppKit.NSApplication.sharedApplication()
+                appearance_name = (
+                    AppKit.NSAppearanceNameDarkAqua
+                    if theme == "dark"
+                    else AppKit.NSAppearanceNameAqua
+                )
+                appearance = AppKit.NSAppearance.appearanceNamed_(appearance_name)
+                if appearance is not None:
+                    app.setAppearance_(appearance)
+                    for ns_win in app.windows():
+                        ns_win.setOpaque_(material == "solid")
+                    applied = True
+            except Exception:
+                applied = False
+            return {
+                "applied": applied,
+                "native_backdrop": False,
+                "custom_chrome": False,
+                "maximized": False,
+                "platform": sys.platform,
+                "theme": theme,
+                "material": material,
+            }
+        return {
+            "applied": False,
+            "native_backdrop": False,
+            "custom_chrome": False,
+            "maximized": False,
+            "platform": sys.platform,
+            "theme": theme,
+            "material": material,
+        }
+
+    def control_window(self, action: str) -> dict[str, object]:
+        if self._window is None or sys.platform != "win32":
+            return {"ok": False, "action": action, "maximized": False}
+        hwnd = self._get_win32_hwnd()
+        if not hwnd:
+            return {"ok": False, "action": action, "maximized": False}
+        try:
+            from ctypes import wintypes
+
+            user32 = ctypes.windll.user32
+            user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+            user32.ShowWindow.restype = wintypes.BOOL
+            user32.IsZoomed.argtypes = [wintypes.HWND]
+            user32.IsZoomed.restype = wintypes.BOOL
+
+            if action == "close":
+                if self._quitting.is_set():
+                    self._restore_win32_wndproc()
+                    self._window.destroy()
+                else:
+                    self._hide_to_tray()
+                return {"ok": True, "action": action, "maximized": False}
+
+            if action == "minimize":
+                user32.ShowWindow(hwnd, SW_MINIMIZE)
+                return {"ok": True, "action": action, "maximized": False}
+
+            if action == "toggle_maximize":
+                was_zoomed = bool(user32.IsZoomed(hwnd))
+                user32.ShowWindow(hwnd, SW_RESTORE if was_zoomed else SW_MAXIMIZE)
+                return {"ok": True, "action": action, "maximized": not was_zoomed}
+
+            hit = _NC_HIT_MAP.get(action)
+            if hit is not None:
+                from System import Action
+                from webview.platforms.winforms import BrowserView
+
+                user32.ReleaseCapture.argtypes = []
+                user32.ReleaseCapture.restype = wintypes.BOOL
+                user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, ctypes.c_size_t, ctypes.c_ssize_t]
+                user32.SendMessageW.restype = ctypes.c_ssize_t
+
+                form = getattr(self._window, "native", None) or BrowserView.instances.get(self._window.uid)
+                if form is None:
+                    return {"ok": False, "action": action, "maximized": bool(user32.IsZoomed(hwnd))}
+
+                def _start_nc() -> None:
+                    try:
+                        user32.ReleaseCapture()
+                        user32.SendMessageW(hwnd, WM_NCLBUTTONDOWN, hit, 0)
+                    except Exception:
+                        pass
+
+                form.BeginInvoke(Action(_start_nc))
+                return {"ok": True, "action": action, "maximized": bool(user32.IsZoomed(hwnd))}
+
+            return {"ok": False, "action": action, "maximized": bool(user32.IsZoomed(hwnd))}
+        except Exception:
+            return {"ok": False, "action": action, "maximized": False}
+
     def show_window(self) -> bool:
         if self._window is None:
             return False
         try:
+            self._allow_show = True
             self._window.show()
-            self._window.restore()
+            try:
+                self._window.restore()
+            except Exception:
+                pass
             if sys.platform == "win32":
-                import win32gui
+                try:
+                    self._apply_win32_icon()
+                    self._ensure_win32_glass_canvas()
+                    self.apply_appearance(self._theme, self._material)
+                except Exception:
+                    pass
+                try:
+                    import win32gui
 
-                hwnd = self._find_own_hwnd()
-                if hwnd:
-                    win32gui.SetForegroundWindow(hwnd)
+                    hwnd = self._get_win32_hwnd()
+                    if hwnd:
+                        win32gui.SetForegroundWindow(hwnd)
+                except Exception:
+                    pass
             elif sys.platform == "darwin":
                 try:
                     import AppKit
@@ -129,6 +626,7 @@ class DesktopWindow:
     def quit(self) -> None:
         self._quitting.set()
         if sys.platform == "win32":
+            self._restore_win32_wndproc()
             try:
                 import win32gui
 
@@ -159,6 +657,7 @@ class DesktopWindow:
             height=820,
             min_size=(860, 600),
             background_color="#131210",
+            transparent=(sys.platform == "win32"),
             hidden=self.start_hidden,
             text_select=True,
         )
@@ -169,19 +668,30 @@ class DesktopWindow:
                 return True
             # On Windows, closing keeps CamUP running in the system tray for USB auto-backup.
             try:
-                window.hide()
-                if not self._notified_tray_hide and self._on_hide_to_tray:
-                    self._notified_tray_hide = True
-                    self._on_hide_to_tray()
+                self._hide_to_tray()
             except Exception:
                 pass
             return False
 
+        def _on_before_show() -> None:
+            if not self._allow_show:
+                window.transparent = False
+            self._ensure_win32_glass_canvas()
+            self.apply_appearance(self._theme, self._material)
+
         def _on_shown() -> None:
             self._apply_win32_icon()
+            self._ensure_win32_glass_canvas()
+            self.apply_appearance(self._theme, self._material)
 
+        def _on_loaded() -> None:
+            self._ensure_win32_glass_canvas()
+            self.apply_appearance(self._theme, self._material)
+
+        window.events.before_show += _on_before_show
         window.events.closing += _on_closing
         window.events.shown += _on_shown
+        window.events.loaded += _on_loaded
 
         storage_dir = get_data_dir() / "webview2"
         storage_dir.mkdir(parents=True, exist_ok=True)

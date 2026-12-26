@@ -72,3 +72,7 @@ export function previewFolderPath(template: string, camera = "Insta360", date = 
   if (template === "{date}") return `${date}/VID_20261221_101500_00_001.insv`;
   return `${camera}/${date}/VID_20261221_101500_00_001.insv`;
 }
+
+export function formatDriveLabel(driveId: string, label?: string): string {
+  return driveId.length === 1 ? `${driveId}:` : label || driveId;
+}

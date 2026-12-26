@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { formatBytes } from "../format";
 import type { CloudPart } from "../types";
 import { IconAlert, IconImage, IconVideo } from "./Icons";
@@ -35,11 +36,25 @@ export function MediaPreviewModal({
   onClose,
 }: MediaPreviewModalProps) {
   const effectiveKind = previewKind || mediaType;
+  const [mediaError, setMediaError] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
+
+  useEffect(() => {
+    setMediaError(false);
+  }, [open, previewUrl]);
+
+  const handleRetry = () => {
+    setMediaError(false);
+    setRetryNonce((n) => n + 1);
+    onRetry?.();
+  };
+
+  const displayError = error || (mediaError ? "Could not load preview media." : null);
 
   return (
     <Modal open={open} title={title} onClose={onClose} wide>
       <div className="preview-modal-body">
-        {subtitle ? <div className="device-meta mono" style={{ marginBottom: 10 }}>{subtitle}</div> : null}
+        {subtitle ? <div className="device-meta mono meta-spaced">{subtitle}</div> : null}
 
         <div className="preview-stage">
           {loading ? (
@@ -47,21 +62,30 @@ export function MediaPreviewModal({
               {mediaType === "image" ? <IconImage /> : <IconVideo />}
               <span>{loadingLabel || "Preparing preview..."}</span>
             </div>
-          ) : error ? (
+          ) : displayError ? (
             <div className="preview-placeholder preview-error">
               <IconAlert />
-              <span>{error}</span>
-              {onRetry ? (
-                <button type="button" className="btn btn-sm" onClick={onRetry}>
+              <span>{displayError}</span>
+              {onRetry || mediaError ? (
+                <button type="button" className="btn btn-sm" onClick={handleRetry}>
                   Retry Preview
                 </button>
               ) : null}
             </div>
           ) : previewUrl ? (
             effectiveKind === "image" ? (
-              <img src={previewUrl} alt={title} width={960} height={540} className="preview-media" />
+              <img
+                key={`${previewUrl}:${retryNonce}`}
+                src={previewUrl}
+                alt={title}
+                width={960}
+                height={540}
+                className="preview-media"
+                onError={() => setMediaError(true)}
+              />
             ) : (
               <video
+                key={`${previewUrl}:${retryNonce}`}
                 src={previewUrl}
                 controls
                 playsInline
@@ -69,6 +93,7 @@ export function MediaPreviewModal({
                 width={960}
                 height={540}
                 className="preview-media"
+                onError={() => setMediaError(true)}
               />
             )
           ) : (
@@ -80,13 +105,13 @@ export function MediaPreviewModal({
         </div>
 
         {parts && parts.length > 0 ? (
-          <div style={{ marginTop: 14 }}>
-            <div className="device-meta tabular" style={{ marginBottom: 6 }}>
+          <div className="preview-parts">
+            <div className="device-meta tabular meta-spaced-sm">
               {parts.length} part(s)
               {totalBytes ? ` | Total ${formatBytes(totalBytes)}` : ""}
             </div>
             <div className="table-wrap">
-              <table className="ledger-table" style={{ minWidth: 0 }}>
+              <table className="ledger-table table-compact">
                 <thead>
                   <tr>
                     <th>File</th>

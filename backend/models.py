@@ -7,6 +7,17 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 FolderTemplate = Literal["{camera}/{date}", "{date}/{camera}", "{camera}", "{date}"]
+WindowBackdropMaterial = Literal["mica", "mica_alt", "acrylic", "solid"]
+WindowThemeMode = Literal["dark", "light"]
+WindowControlAction = Literal[
+    "minimize",
+    "toggle_maximize",
+    "close",
+    "drag",
+    "resize_top",
+    "resize_top_left",
+    "resize_top_right",
+]
 
 
 class DestinationCreate(BaseModel):
@@ -53,3 +64,12 @@ class CloudTransferRequest(BaseModel):
     layout: Literal["Flat", "ByMediaId"] = "Flat"
     target_folder: str | None = Field(default=None, max_length=400)
     dry_run: bool = False
+
+
+class WindowAppearanceUpdate(BaseModel):
+    theme: WindowThemeMode = "dark"
+    material: WindowBackdropMaterial = "mica"
+
+
+class WindowControlRequest(BaseModel):
+    action: WindowControlAction

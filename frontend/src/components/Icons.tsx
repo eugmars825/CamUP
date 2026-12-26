@@ -19,12 +19,12 @@ function baseProps(className?: string) {
 
 export function BrandMark() {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M3 8V4.5A1.5 1.5 0 0 1 4.5 3H8" stroke="currentColor" strokeWidth="1.9" strokeLinecap="square" />
-      <path d="M16 3h3.5A1.5 1.5 0 0 1 21 4.5V8" stroke="currentColor" strokeWidth="1.9" strokeLinecap="square" />
-      <path d="M21 16v3.5a1.5 1.5 0 0 1-1.5 1.5H16" stroke="currentColor" strokeWidth="1.9" strokeLinecap="square" />
-      <path d="M8 21H4.5A1.5 1.5 0 0 1 3 19.5V16" stroke="currentColor" strokeWidth="1.9" strokeLinecap="square" />
-      <circle cx="12" cy="12" r="4.25" fill="var(--action-primary)" />
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M3.5 8.5V5A1.5 1.5 0 0 1 5 3.5H8.5" stroke="#f5f1ea" strokeWidth="2.1" strokeLinecap="square" />
+      <path d="M15.5 3.5H19A1.5 1.5 0 0 1 20.5 5V8.5" stroke="#f5f1ea" strokeWidth="2.1" strokeLinecap="square" />
+      <path d="M20.5 15.5V19a1.5 1.5 0 0 1-1.5 1.5H15.5" stroke="#f5f1ea" strokeWidth="2.1" strokeLinecap="square" />
+      <path d="M8.5 20.5H5A1.5 1.5 0 0 1 3.5 19V15.5" stroke="#f5f1ea" strokeWidth="2.1" strokeLinecap="square" />
+      <circle cx="12" cy="12" r="4.3" fill="#f08833" />
     </svg>
   );
 }
@@ -249,6 +249,57 @@ export function IconEdit({ className }: IconProps) {
     <svg {...baseProps(className)}>
       <path d="M12.8 3.6l3.6 3.6L6.9 16.7H3.3v-3.6l9.5-9.5Z" />
       <path d="M11 5.4l3.6 3.6" />
+    </svg>
+  );
+}
+
+export function IconLayers({ className }: IconProps) {
+  return (
+    <svg {...baseProps(className)}>
+      <path d="M10 3.2 17 7l-7 3.8L3 7l7-3.8Z" />
+      <path d="M3 10.2 10 14l7-3.8" />
+      <path d="M3 13.4 10 17.2l7-3.8" />
+    </svg>
+  );
+}
+
+export function IconChevronDown({ className }: IconProps) {
+  return (
+    <svg {...baseProps(className)}>
+      <path d="M5.5 7.5 10 12l4.5-4.5" />
+    </svg>
+  );
+}
+
+export function IconWinMinimize() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
+      <path d="M3.5 8.5h9" />
+    </svg>
+  );
+}
+
+export function IconWinMaximize() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3.5" y="3.5" width="9" height="9" rx="1.2" />
+    </svg>
+  );
+}
+
+export function IconWinRestore() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="5.2" width="7.5" height="7.5" rx="1" />
+      <path d="M5.8 5.2V3.9a1 1 0 0 1 1-1h5.2a1 1 0 0 1 1 1v5.2a1 1 0 0 1-1 1h-1.3" />
+    </svg>
+  );
+}
+
+export function IconWinClose() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
+      <path d="M4 4l8 8M12 4l-8 8" />
     </svg>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import type { ThemeMode, ViewId } from "../types";
+import type { GlassMaterial, ThemeMode, ViewId } from "../types";
 import {
   BrandMark,
   IconClose,
@@ -13,6 +13,7 @@ import {
   IconSun,
   IconTarget,
 } from "./Icons";
+import { MaterialMenu } from "./MaterialMenu";
 
 interface SidebarProps {
   activeView: ViewId;
@@ -27,13 +28,20 @@ interface SidebarProps {
   onCloseMobile: () => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  material: GlassMaterial;
+  onChangeMaterial: (next: GlassMaterial) => void;
   sseConnected: boolean;
   deviceCount: number;
   destinationCount: number;
+  customChrome?: boolean;
+  onStartWindowDrag?: () => void;
+  onToggleMaximize?: () => void;
 }
 
 const MIN_SIDEBAR_WIDTH = 180;
 const MAX_SIDEBAR_WIDTH = 360;
+const DRAWER_FOCUSABLE_SELECTOR =
+  'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 const INGEST_NAV: Array<{ id: ViewId; label: string; icon: ComponentType<{ className?: string }> }> = [
   { id: "dock", label: "Live Dock", icon: IconDock },
@@ -59,23 +67,59 @@ export function Sidebar({
   onCloseMobile,
   theme,
   onToggleTheme,
+  material,
+  onChangeMaterial,
   sseConnected,
   deviceCount,
   destinationCount,
+  customChrome = false,
+  onStartWindowDrag,
+  onToggleMaximize,
 }: SidebarProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
   const [isResizing, setIsResizing] = useState(false);
 
   useEffect(() => {
     if (!mobileOpen) return;
+    const focusTimer = window.requestAnimationFrame(() => {
+      closeBtnRef.current?.focus();
+    });
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
+        ev.preventDefault();
         onCloseMobile();
         triggerRef.current?.focus();
+        return;
+      }
+      if (ev.key === "Tab" && sidebarRef.current) {
+        const focusables = Array.from(
+          sidebarRef.current.querySelectorAll<HTMLElement>(DRAWER_FOCUSABLE_SELECTOR)
+        ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+        if (focusables.length === 0) {
+          ev.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (ev.shiftKey) {
+          if (!active || active === first || !sidebarRef.current.contains(active)) {
+            ev.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !sidebarRef.current.contains(active)) {
+          ev.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.cancelAnimationFrame(focusTimer);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [mobileOpen, onCloseMobile]);
 
   const handleNav = (id: ViewId) => {
@@ -120,14 +164,33 @@ export function Sidebar({
     }
   };
 
+  const handleHeaderPointerDown = (ev: ReactPointerEvent<HTMLDivElement>) => {
+    if (!customChrome || ev.button !== 0 || ev.detail >= 2) return;
+    const target = ev.target as HTMLElement | null;
+    if (target?.closest("button, a, input, select")) return;
+    onStartWindowDrag?.();
+  };
+
+  const handleHeaderDoubleClick = (ev: React.MouseEvent<HTMLDivElement>) => {
+    if (!customChrome) return;
+    const target = ev.target as HTMLElement | null;
+    if (target?.closest("button, a, input, select")) return;
+    onToggleMaximize?.();
+  };
+
   const sidebarStyle = !collapsed && !mobileOpen ? ({ "--sidebar-width": `${width}px` } as CSSProperties) : undefined;
 
   return (
     <>
       <header className="mobile-topbar">
         <div className="brand-lockup">
-          <BrandMark />
-          <span className="brand-name">CamUP</span>
+          <span className="brand-badge">
+            <BrandMark />
+          </span>
+          <span className="brand-copy">
+            <span className="brand-name">CamUP</span>
+            <span className="brand-tagline">Auto camera backup</span>
+          </span>
         </div>
         <button
           ref={triggerRef}
@@ -151,17 +214,28 @@ export function Sidebar({
       />
 
       <aside
+        ref={sidebarRef}
         className={`sidebar${collapsed ? " collapsed" : ""}${mobileOpen ? " mobile-open" : ""}${isResizing ? " resizing" : ""}`}
         style={sidebarStyle}
         aria-label="Primary navigation"
       >
-        <div className="sidebar-header">
+        <div
+          className={`sidebar-header${customChrome ? " draggable" : ""}`}
+          onPointerDown={handleHeaderPointerDown}
+          onDoubleClick={handleHeaderDoubleClick}
+        >
           <div className="brand-lockup">
-            <BrandMark />
-            <span className="brand-name">CamUP</span>
+            <span className="brand-badge">
+              <BrandMark />
+            </span>
+            <span className="brand-copy">
+              <span className="brand-name">CamUP</span>
+              <span className="brand-tagline">Auto camera backup</span>
+            </span>
           </div>
           {mobileOpen ? (
             <button
+              ref={closeBtnRef}
               type="button"
               className="icon-btn"
               aria-label="Close navigation menu"
@@ -241,6 +315,13 @@ export function Sidebar({
         </nav>
 
         <div className="sidebar-footer">
+          <MaterialMenu
+            value={material}
+            onChange={onChangeMaterial}
+            placement={collapsed && !mobileOpen ? "right" : "up"}
+            compact={collapsed && !mobileOpen}
+            id="sidebar-material-menu"
+          />
           <button
             type="button"
             className="theme-toggle"

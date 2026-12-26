@@ -1,9 +1,36 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-material="mica">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>CamUP Media Backup Console</title>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var theme = "dark";
+        var material = "mica";
+        try {
+          var savedTheme = window.localStorage.getItem("camup_theme");
+          if (savedTheme === "light" || savedTheme === "dark") theme = savedTheme;
+          var savedMaterial = window.localStorage.getItem("camup_material");
+          if (
+            savedMaterial === "mica" ||
+            savedMaterial === "mica_alt" ||
+            savedMaterial === "acrylic" ||
+            savedMaterial === "solid"
+          ) {
+            material = savedMaterial;
+          }
+          if (window.localStorage.getItem("camup_native_glass") === "true") {
+            root.dataset.nativeGlass = "true";
+          }
+        } catch (err) {
+          // Keep default theme and material when storage is unavailable.
+        }
+        root.dataset.theme = theme;
+        root.dataset.material = material;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

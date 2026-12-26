@@ -6,12 +6,13 @@ import { IconAlert, IconCheck, IconCopy, IconDownload, IconLedger } from "../com
 
 interface HistoryViewProps {
   destinations: Destination[];
+  onNavigateDock: () => void;
   onNotify?: (level: "info" | "success" | "warning" | "error", title: string, message?: string) => void;
 }
 
 const PAGE_SIZE = 200;
 
-export function HistoryView({ destinations, onNotify }: HistoryViewProps) {
+export function HistoryView({ destinations, onNavigateDock, onNotify }: HistoryViewProps) {
   const [items, setItems] = useState<BackupItem[]>([]);
   const [total, setTotal] = useState(0);
   const [ledgerTotals, setLedgerTotals] = useState<LedgerTotals>({ files: 0, bytes: 0 });
@@ -124,12 +125,11 @@ export function HistoryView({ destinations, onNotify }: HistoryViewProps) {
         </label>
         <input
           id="history-search"
-          className="input"
+          className="input input-clip-filter"
           type="search"
           placeholder="Search filename, path, or date"
           value={q}
           onChange={(ev) => setQ(ev.target.value)}
-          style={{ minWidth: 240, flex: 1 }}
         />
 
         <label htmlFor="history-camera" className="sr-only">
@@ -198,6 +198,24 @@ export function HistoryView({ destinations, onNotify }: HistoryViewProps) {
               ? "No files match your active filters. Clear filters to view all recorded transfers."
               : "Connect a camera or ingest a local folder from Live Dock to populate the backup ledger."}
           </p>
+          {q || camera || destId || statusFilter ? (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setQ("");
+                setCamera("");
+                setDestId("");
+                setStatusFilter("");
+              }}
+            >
+              Clear Filters
+            </button>
+          ) : total === 0 ? (
+            <button type="button" className="btn btn-primary btn-sm" onClick={onNavigateDock}>
+              Open Live Dock
+            </button>
+          ) : null}
         </div>
       ) : (
         <>
@@ -223,7 +241,7 @@ export function HistoryView({ destinations, onNotify }: HistoryViewProps) {
                       <td>
                         <div className="mono">{item.file_name}</div>
                         {item.error_message && item.status !== "skipped" ? (
-                          <div className="field-hint" style={{ color: "var(--status-error)" }}>
+                          <div className="field-hint text-status-error">
                             {item.error_message}
                           </div>
                         ) : null}
@@ -266,9 +284,9 @@ export function HistoryView({ destinations, onNotify }: HistoryViewProps) {
             </table>
           </div>
           <div className="pagination-bar">
-            <p className="field-hint tabular" style={{ margin: 0 }}>
+            <span className="field-hint tabular">
               Showing {items.length} of {total} record(s).
-            </p>
+            </span>
             {items.length < total ? (
               <button
                 type="button"

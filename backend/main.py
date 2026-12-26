@@ -163,6 +163,8 @@ def main() -> int:
         on_notify=_notify_app,
         on_show_window=desktop.show_window,
         on_pick_folder=desktop.pick_folder,
+        on_apply_appearance=desktop.apply_appearance,
+        on_window_control=desktop.control_window,
     )
     config = uvicorn.Config(app, host=args.host, port=args.port, log_level="warning", log_config=None)
     server = uvicorn.Server(config)

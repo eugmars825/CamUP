@@ -11,8 +11,10 @@ import type {
   Destination,
   DestinationTestResult,
   DeviceMediaItem,
+  GlassMaterial,
   LedgerTotals,
   Settings,
+  ThemeMode,
 } from "./types";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -151,6 +153,39 @@ export const api = {
     request<{ autostart: AutostartStatus }>("/api/settings/autostart", {
       method: "POST",
       body: JSON.stringify({ enabled }),
+    }),
+
+  setWindowAppearance: (payload: { theme: ThemeMode; material: GlassMaterial }) =>
+    request<{
+      applied: boolean;
+      native_backdrop: boolean;
+      custom_chrome?: boolean;
+      maximized?: boolean;
+      platform: string;
+      theme: string;
+      material: string;
+    }>("/api/window/appearance", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  controlWindow: (
+    action:
+      | "minimize"
+      | "toggle_maximize"
+      | "close"
+      | "drag"
+      | "resize_top"
+      | "resize_top_left"
+      | "resize_top_right"
+  ) =>
+    request<{
+      ok: boolean;
+      action: string;
+      maximized: boolean;
+    }>("/api/window/control", {
+      method: "POST",
+      body: JSON.stringify({ action }),
     }),
 
   getCloudStatus: () => request<CloudStatus>("/api/cloud/insta360/status"),

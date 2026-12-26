@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../api";
-import { cameraDisplayName, formatBytes, formatSpeed, formatTimestamp, statusLabel } from "../format";
+import { cameraDisplayName, formatBytes, formatDriveLabel, formatSpeed, formatTimestamp, statusLabel } from "../format";
 import type {
   BackupJob,
   ConnectedDevice,
@@ -9,9 +9,21 @@ import type {
   LiveItemProgress,
   Settings,
 } from "../types";
-import { IconAlert, IconCheck, IconEye, IconFolder, IconImage, IconScan, IconUsb, IconVideo } from "../components/Icons";
+import {
+  IconAlert,
+  IconCheck,
+  IconEye,
+  IconFolder,
+  IconGrid,
+  IconImage,
+  IconList,
+  IconScan,
+  IconUsb,
+  IconVideo,
+} from "../components/Icons";
 import { MediaPreviewModal } from "../components/MediaPreviewModal";
 import { Modal } from "../components/Modal";
+import { TransferProgressCard } from "../components/TransferProgressCard";
 
 interface LiveDockViewProps {
   devices: ConnectedDevice[];
@@ -55,6 +67,8 @@ export function LiveDockView({
   const [deviceMediaLoading, setDeviceMediaLoading] = useState(false);
   const [deviceMediaError, setDeviceMediaError] = useState<string | null>(null);
   const [deviceMediaFilter, setDeviceMediaFilter] = useState<"all" | "video" | "image">("all");
+  const [deviceMediaSearch, setDeviceMediaSearch] = useState("");
+  const [deviceMediaViewMode, setDeviceMediaViewMode] = useState<"grid" | "table">("grid");
   const [brokenThumbs, setBrokenThumbs] = useState<Record<string, boolean>>({});
   const [showAllUsbMedia, setShowAllUsbMedia] = useState(false);
   const [activeUsbPreview, setActiveUsbPreview] = useState<DeviceMediaItem | null>(null);
@@ -80,7 +94,7 @@ export function LiveDockView({
     try {
       await api.backupDevice(driveId);
       await onRefreshState();
-      onNotify("success", `Backup started for ${driveId}:`, "Originals remain untouched on the camera card.");
+      onNotify("success", `Backup started for ${formatDriveLabel(driveId)}`, "Originals remain untouched on the camera card.");
     } catch (err) {
       onNotify("error", "Could not start backup", err instanceof Error ? err.message : "Backup failed to start.");
     } finally {
@@ -102,6 +116,8 @@ export function LiveDockView({
     setDeviceMedia([]);
     setDeviceMediaError(null);
     setDeviceMediaFilter("all");
+    setDeviceMediaSearch("");
+    setDeviceMediaViewMode("grid");
     setBrokenThumbs({});
     setShowAllUsbMedia(false);
     setDeviceMediaLoading(true);
@@ -162,9 +178,19 @@ export function LiveDockView({
     }
   };
 
-  const filteredDeviceMedia = deviceMedia.filter(
-    (m) => deviceMediaFilter === "all" || m.media_type === deviceMediaFilter
-  );
+  const usbVideoCount = deviceMedia.filter((m) => m.media_type === "video").length;
+  const usbImageCount = deviceMedia.filter((m) => m.media_type === "image").length;
+  const filteredDeviceMedia = deviceMedia.filter((m) => {
+    if (deviceMediaFilter !== "all" && m.media_type !== deviceMediaFilter) return false;
+    if (deviceMediaSearch.trim()) {
+      const needle = deviceMediaSearch.trim().toLowerCase();
+      return (
+        m.file_name.toLowerCase().includes(needle) ||
+        m.relative_path.toLowerCase().includes(needle)
+      );
+    }
+    return true;
+  });
   const visibleDeviceMedia = showAllUsbMedia ? filteredDeviceMedia : filteredDeviceMedia.slice(0, 100);
 
   return (
@@ -309,53 +335,32 @@ export function LiveDockView({
             ? Math.min(100, Math.round((job.transferred_bytes / job.total_bytes) * 100))
             : 0;
         const matchedLive = liveItem && liveItem.job_id === job.id ? liveItem : null;
+        const metrics = [
+          { label: "Progress", value: `${pct}%` },
+          {
+            label: "Transferred",
+            value: `${formatBytes(job.transferred_bytes)} / ${formatBytes(job.total_bytes)}`,
+          },
+          { label: "Speed", value: formatSpeed(job.speed_bps) },
+          {
+            label: "Files processed",
+            value: `${job.completed_files + job.skipped_files} / ${job.total_files}`,
+          },
+        ];
+        if (job.failed_files > 0) {
+          metrics.push({ label: "Failed", value: String(job.failed_files) });
+        }
         return (
-          <section key={job.id} className="section-block panel" aria-labelledby={`active-transfer-${job.id}`}>
-            <div className="device-top" style={{ marginBottom: 12 }}>
-              <div>
-                <h2 id={`active-transfer-${job.id}`} className="section-heading" style={{ marginBottom: 2 }}>
-                  Active Transfer: {cameraDisplayName(job.camera_type)}
-                </h2>
-                <div className="device-meta">
-                  {matchedLive ? `${matchedLive.file_name} to ${matchedLive.destination}` : job.device_label}
-                </div>
-              </div>
-              <button type="button" className="btn btn-sm btn-danger" onClick={() => handleCancelJob(job.id)}>
-                Stop Transfer
-              </button>
-            </div>
-            <div className="progress-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-              <div className="progress-fill" style={{ width: `${pct}%` }} />
-            </div>
-            <div className="device-metrics tabular" style={{ marginTop: 12 }}>
-              <div>
-                <strong>{pct}%</strong>
-                <span>Progress</span>
-              </div>
-              <div>
-                <strong>
-                  {formatBytes(job.transferred_bytes)} / {formatBytes(job.total_bytes)}
-                </strong>
-                <span>Transferred</span>
-              </div>
-              <div>
-                <strong>{formatSpeed(job.speed_bps)}</strong>
-                <span>Speed</span>
-              </div>
-              <div>
-                <strong>
-                  {job.completed_files + job.skipped_files} / {job.total_files}
-                </strong>
-                <span>Files processed</span>
-              </div>
-              {job.failed_files > 0 ? (
-                <div>
-                  <strong>{job.failed_files}</strong>
-                  <span>Failed</span>
-                </div>
-              ) : null}
-            </div>
-          </section>
+          <TransferProgressCard
+            key={job.id}
+            id={`active-transfer-${job.id}`}
+            title={`Active Transfer: ${cameraDisplayName(job.camera_type)}`}
+            subtitle={matchedLive ? `${matchedLive.file_name} to ${matchedLive.destination}` : job.device_label}
+            percent={pct}
+            metrics={metrics}
+            onCancel={() => handleCancelJob(job.id)}
+            cancelLabel="Stop Transfer"
+          />
         );
       })}
 
@@ -404,6 +409,24 @@ export function LiveDockView({
 
       <Modal open={ingestOpen} title="Ingest Local Folder" onClose={() => setIngestOpen(false)}>
         <form onSubmit={handleIngestSubmit}>
+          {enabledDestCount === 0 ? (
+            <div className="inline-banner warning" role="alert">
+              <IconAlert />
+              <div>
+                <strong>No active backup destination.</strong> Configure a destination before starting this backup.{" "}
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={() => {
+                    setIngestOpen(false);
+                    onNavigateDestinations();
+                  }}
+                >
+                  Open Destinations
+                </button>
+              </div>
+            </div>
+          ) : null}
           {ingestError ? (
             <div className="inline-banner error" role="alert">
               <IconAlert />
@@ -412,11 +435,10 @@ export function LiveDockView({
           ) : null}
           <div className="field">
             <label htmlFor="ingest-folder-path">Folder path</label>
-            <div style={{ display: "flex", gap: 8 }}>
+            <div className="input-row">
               <input
                 id="ingest-folder-path"
-                className="input mono"
-                style={{ flex: 1, minWidth: 0 }}
+                className="input mono input-grow"
                 type="text"
                 placeholder="D:\CameraDump\DCIM"
                 value={folderPath}
@@ -480,7 +502,7 @@ export function LiveDockView({
         open={Boolean(browseDevice)}
         title={
           browseDevice
-            ? `${cameraDisplayName(browseDevice.camera_type)} Media (${browseDevice.drive_id.length === 1 ? `${browseDevice.drive_id}:` : browseDevice.label})`
+            ? `${cameraDisplayName(browseDevice.camera_type)} Media (${formatDriveLabel(browseDevice.drive_id, browseDevice.label)})`
             : "Camera Media"
         }
         onClose={() => setBrowseDevice(null)}
@@ -500,97 +522,230 @@ export function LiveDockView({
           </div>
         ) : (
           <>
-            <div className="segmented-control" role="tablist" aria-label="Filter camera media" style={{ marginBottom: 14 }}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={deviceMediaFilter === "all"}
-                className={`seg-btn${deviceMediaFilter === "all" ? " active" : ""}`}
-                onClick={() => {
-                  setDeviceMediaFilter("all");
-                  setShowAllUsbMedia(false);
-                }}
-              >
-                All ({deviceMedia.length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={deviceMediaFilter === "video"}
-                className={`seg-btn${deviceMediaFilter === "video" ? " active" : ""}`}
-                onClick={() => {
-                  setDeviceMediaFilter("video");
-                  setShowAllUsbMedia(false);
-                }}
-              >
-                Clips ({deviceMedia.filter((m) => m.media_type === "video").length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={deviceMediaFilter === "image"}
-                className={`seg-btn${deviceMediaFilter === "image" ? " active" : ""}`}
-                onClick={() => {
-                  setDeviceMediaFilter("image");
-                  setShowAllUsbMedia(false);
-                }}
-              >
-                Images ({deviceMedia.filter((m) => m.media_type === "image").length})
-              </button>
+            <div className="media-toolbar">
+              <div className="segmented-control" role="tablist" aria-label="Filter camera media">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={deviceMediaFilter === "all"}
+                  className={`seg-btn${deviceMediaFilter === "all" ? " active" : ""}`}
+                  onClick={() => {
+                    setDeviceMediaFilter("all");
+                    setShowAllUsbMedia(false);
+                  }}
+                >
+                  All <span className="tabular">({deviceMedia.length})</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={deviceMediaFilter === "video"}
+                  className={`seg-btn${deviceMediaFilter === "video" ? " active" : ""}`}
+                  onClick={() => {
+                    setDeviceMediaFilter("video");
+                    setShowAllUsbMedia(false);
+                  }}
+                >
+                  Clips <span className="tabular">({usbVideoCount})</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={deviceMediaFilter === "image"}
+                  className={`seg-btn${deviceMediaFilter === "image" ? " active" : ""}`}
+                  onClick={() => {
+                    setDeviceMediaFilter("image");
+                    setShowAllUsbMedia(false);
+                  }}
+                >
+                  Images <span className="tabular">({usbImageCount})</span>
+                </button>
+              </div>
+
+              <div className="media-toolbar-right">
+                <label htmlFor="usb-media-filter" className="sr-only">
+                  Filter camera media by filename or path
+                </label>
+                <input
+                  id="usb-media-filter"
+                  className="input input-clip-filter"
+                  type="search"
+                  placeholder="Filter by name or path"
+                  value={deviceMediaSearch}
+                  onChange={(ev) => {
+                    setDeviceMediaSearch(ev.target.value);
+                    setShowAllUsbMedia(false);
+                  }}
+                />
+
+                <div className="segmented-control" role="group" aria-label="View layout">
+                  <button
+                    type="button"
+                    aria-label="Grid view"
+                    aria-pressed={deviceMediaViewMode === "grid"}
+                    className={`seg-btn seg-icon${deviceMediaViewMode === "grid" ? " active" : ""}`}
+                    onClick={() => setDeviceMediaViewMode("grid")}
+                  >
+                    <IconGrid />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Table view"
+                    aria-pressed={deviceMediaViewMode === "table"}
+                    className={`seg-btn seg-icon${deviceMediaViewMode === "table" ? " active" : ""}`}
+                    onClick={() => setDeviceMediaViewMode("table")}
+                  >
+                    <IconList />
+                  </button>
+                </div>
+              </div>
             </div>
-            <div className="media-grid">
-              {visibleDeviceMedia.map((item) => {
-                const isBroken = Boolean(brokenThumbs[item.relative_path]);
-                return (
-                  <article key={item.relative_path} className="media-card">
-                    <button
-                      type="button"
-                      className="media-thumb-btn"
-                      aria-label={`Preview ${item.file_name}`}
-                      onClick={() => setActiveUsbPreview(item)}
-                    >
-                      <div className="media-thumb-frame">
-                        {isBroken ? (
-                          <div className="media-thumb-placeholder">
-                            {item.media_type === "image" ? <IconImage /> : <IconVideo />}
-                            <span>Preview unavailable</span>
-                          </div>
-                        ) : (
-                          <img
-                            src={item.thumbnail_url}
-                            alt={item.file_name}
-                            loading="lazy"
-                            width={480}
-                            height={270}
-                            className="media-thumb-img"
-                            onError={() =>
-                              setBrokenThumbs((prev) => ({
-                                ...prev,
-                                [item.relative_path]: true,
-                              }))
-                            }
-                          />
-                        )}
-                        <span className="media-type-chip">
-                          {item.media_type === "image" ? "Image" : "Clip"}
-                        </span>
+
+            <p className="device-meta tabular summary-line">
+              Showing {visibleDeviceMedia.length} of {filteredDeviceMedia.length} item(s)
+            </p>
+
+            {filteredDeviceMedia.length === 0 ? (
+              <div className="empty-state">
+                <h3>No items match this filter</h3>
+                <p>Switch back to All or clear the search box to view all media on this camera.</p>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setDeviceMediaFilter("all");
+                    setDeviceMediaSearch("");
+                    setShowAllUsbMedia(false);
+                  }}
+                >
+                  Clear Filters
+                </button>
+              </div>
+            ) : deviceMediaViewMode === "grid" ? (
+              <div className="media-grid">
+                {visibleDeviceMedia.map((item) => {
+                  const isBroken = Boolean(brokenThumbs[item.relative_path]);
+                  return (
+                    <article key={item.relative_path} className="media-card">
+                      <button
+                        type="button"
+                        className="media-thumb-btn"
+                        aria-label={`Preview ${item.file_name}`}
+                        onClick={() => setActiveUsbPreview(item)}
+                      >
+                        <div className="media-thumb-frame">
+                          {isBroken ? (
+                            <div className="media-thumb-placeholder">
+                              {item.media_type === "image" ? <IconImage /> : <IconVideo />}
+                              <span>Preview unavailable</span>
+                            </div>
+                          ) : (
+                            <img
+                              src={item.thumbnail_url}
+                              alt={item.file_name}
+                              loading="lazy"
+                              width={480}
+                              height={270}
+                              className="media-thumb-img"
+                              onError={() =>
+                                setBrokenThumbs((prev) => ({
+                                  ...prev,
+                                  [item.relative_path]: true,
+                                }))
+                              }
+                            />
+                          )}
+                          <span className="media-type-chip">
+                            {item.media_type === "image" ? "Image" : "Clip"}
+                          </span>
+                        </div>
+                      </button>
+                      <div className="media-card-body">
+                        <div className="media-card-title" title={item.file_name}>
+                          {item.file_name}
+                        </div>
+                        <div className="media-card-meta tabular">
+                          <span>{item.capture_date}</span>
+                          <span>{formatBytes(item.file_size)}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setActiveUsbPreview(item)}
+                        >
+                          <IconEye />
+                          <span>Preview</span>
+                        </button>
                       </div>
-                    </button>
-                    <div className="media-card-body">
-                      <div className="media-card-title" title={item.file_name}>
-                        {item.file_name}
-                      </div>
-                      <div className="media-card-meta tabular">
-                        <span>{item.capture_date}</span>
-                        <span>{formatBytes(item.file_size)}</span>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table className="ledger-table">
+                  <thead>
+                    <tr>
+                      <th>Preview</th>
+                      <th>Type</th>
+                      <th>Name</th>
+                      <th>Date</th>
+                      <th>Size</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleDeviceMedia.map((item) => {
+                      const isBroken = Boolean(brokenThumbs[item.relative_path]);
+                      return (
+                        <tr key={item.relative_path}>
+                          <td>
+                            <div className="table-thumb">
+                              {isBroken ? (
+                                item.media_type === "image" ? <IconImage /> : <IconVideo />
+                              ) : (
+                                <img
+                                  src={item.thumbnail_url}
+                                  alt={item.file_name}
+                                  loading="lazy"
+                                  width={64}
+                                  height={36}
+                                  className="media-thumb-img"
+                                  onError={() =>
+                                    setBrokenThumbs((prev) => ({
+                                      ...prev,
+                                      [item.relative_path]: true,
+                                    }))
+                                  }
+                                />
+                              )}
+                            </div>
+                          </td>
+                          <td>
+                            <span className="status-tag">{item.media_type === "image" ? "Image" : "Clip"}</span>
+                          </td>
+                          <td>{item.file_name}</td>
+                          <td className="mono">{item.capture_date}</td>
+                          <td className="tabular">{formatBytes(item.file_size)}</td>
+                          <td>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => setActiveUsbPreview(item)}
+                            >
+                              <IconEye />
+                              <span>Preview</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
             {filteredDeviceMedia.length > visibleDeviceMedia.length ? (
-              <div style={{ marginTop: 14 }}>
+              <div className="actions-spaced">
                 <button type="button" className="btn btn-sm" onClick={() => setShowAllUsbMedia(true)}>
                   Show all {filteredDeviceMedia.length} items
                 </button>
