@@ -132,7 +132,7 @@ def _audit_zip(zip_path: Path, root_name: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build macOS CamUP.app bundle and release zip.")
-    parser.add_argument("--version", default="v0.2.0")
+    parser.add_argument("--version", default="v0.3.0")
     parser.add_argument("--arch", default=_normalize_arch(platform.machine()))
     parser.add_argument("--out-dir", default=str(ROOT_DIR / "dist" / "release"))
     parser.add_argument("--skip-smoke-test", action="store_true")

@@ -65,14 +65,14 @@ const RELEASES = {
     label: "Windows x64",
     files: [
       {
-        name: "CamUP-v0.2.0-windows-x64.zip",
-        meta: "80.1 MB | Extract and launch CamUP\\CamUP.exe (requires WebView2 Runtime)",
-        url: "https://github.com/eugmars825/CamUP/releases/download/v0.2.0/CamUP-v0.2.0-windows-x64.zip",
+        name: "CamUP-v0.3.0-windows-x64.zip",
+        meta: "Windows x64 portable bundle | Extract and launch CamUP\\CamUP.exe (requires WebView2 Runtime)",
+        url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-windows-x64.zip",
       },
       {
         name: "SHA256SUMS-windows-x64.txt",
         meta: "SHA-256 verification checksum for Windows archive",
-        url: "https://github.com/eugmars825/CamUP/releases/download/v0.2.0/SHA256SUMS-windows-x64.txt",
+        url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/SHA256SUMS-windows-x64.txt",
       },
     ],
     cmd: `python -m pip install -r requirements.txt
@@ -83,14 +83,14 @@ python -m backend.main --mode app`,
     label: "macOS arm64",
     files: [
       {
-        name: "CamUP-v0.2.0-macos-arm64.zip",
-        meta: "48.3 MB | Apple Silicon bundle with rclone, instapi360, uv, and prebuilt UI",
-        url: "https://github.com/eugmars825/CamUP/releases/download/v0.2.0/CamUP-v0.2.0-macos-arm64.zip",
+        name: "CamUP-v0.3.0-macos-arm64.zip",
+        meta: "Apple Silicon bundle with rclone, instapi360, uv, and prebuilt UI",
+        url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-arm64.zip",
       },
       {
         name: "SHA256SUMS-macos-arm64.txt",
         meta: "SHA-256 verification checksum for Apple Silicon archive",
-        url: "https://github.com/eugmars825/CamUP/releases/download/v0.2.0/SHA256SUMS-macos-arm64.txt",
+        url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/SHA256SUMS-macos-arm64.txt",
       },
     ],
     cmd: `# Double-click Install_CamUP.command, or:
@@ -102,14 +102,14 @@ python -B build_mac.py`,
     label: "macOS x86_64",
     files: [
       {
-        name: "CamUP-v0.2.0-macos-x86_64.zip",
-        meta: "53.7 MB | Intel macOS bundle with native rclone, instapi360, and uv",
-        url: "https://github.com/eugmars825/CamUP/releases/download/v0.2.0/CamUP-v0.2.0-macos-x86_64.zip",
+        name: "CamUP-v0.3.0-macos-x86_64.zip",
+        meta: "Intel macOS bundle with native rclone, instapi360, and uv",
+        url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-x86_64.zip",
       },
       {
         name: "SHA256SUMS-macos-x86_64.txt",
         meta: "SHA-256 verification checksum for Intel macOS archive",
-        url: "https://github.com/eugmars825/CamUP/releases/download/v0.2.0/SHA256SUMS-macos-x86_64.txt",
+        url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/SHA256SUMS-macos-x86_64.txt",
       },
     ],
     cmd: `xattr -cr /Applications/CamUP.app
@@ -222,9 +222,9 @@ export function App() {
                 Plug in an Insta360, DJI Action, or DCIM camera card and CamUP copies verified media to Google Drive, rclone clouds, and local NAS folders while keeping every original untouched.
               </p>
               <div className="hero-actions">
-                <a className="btn-primary" href="https://github.com/eugmars825/CamUP/releases/tag/v0.2.0">
+                <a className="btn-primary" href="https://github.com/eugmars825/CamUP/releases/tag/v0.3.0">
                   <DownloadIcon size={18} />
-                  <span>Download CamUP v0.2.0</span>
+                  <span>Download CamUP v0.3.0</span>
                 </a>
                 <a className="btn-secondary" href="https://github.com/eugmars825/CamUP">View GitHub Repo</a>
               </div>
@@ -347,7 +347,7 @@ export function App() {
         <section id="downloads" className="band band-alt">
           <div className="f2-container">
             <div className="section-head">
-              <h2 className="section-title">Download v0.2.0</h2>
+              <h2 className="section-title">Download v0.3.0</h2>
               <p className="section-desc">
                 Select your platform to grab prebuilt release archives with bundled rclone and instapi360 binaries plus matching SHA-256 checksum files.
               </p>

@@ -27,7 +27,7 @@ CamUP is a local Windows and macOS desktop application for automatic USB media b
 <p align="center">
   <img src="docs/screenshots/04-rules-daylight.png" alt="CamUP Rules and System in Daylight Mode" width="880" />
   <br />
-  <sub><strong>Rules &amp; System (Daylight Mode)</strong>: Folder organization templates with live path preview, proxy and RAW sidecar toggles, transfer concurrency, and Windows tray startup.</sub>
+  <sub><strong>Rules &amp; System (Daylight Mode)</strong>: Appearance controls (Darkroom/Daylight and glass backdrop material), folder templates with live path preview, proxy and RAW sidecar toggles, transfer concurrency, and tray startup.</sub>
 </p>
 
 ## Key Features
@@ -38,6 +38,7 @@ CamUP is a local Windows and macOS desktop application for automatic USB media b
 - Multi-destination fan-out with configurable concurrency (`rclone_transfers`), bandwidth limiting, and live progress/failure reporting over SSE.
 - On-demand media browsing and preview modal for both USB camera cards and Insta360+ Cloud items (Pillow thumbnails for images, ffmpeg frame/video previews for clips).
 - Native desktop window powered by `pywebview` (Microsoft Edge WebView2 on Windows with tray minimization, native WKWebView on macOS) with optional quiet startup (Windows Startup key or macOS LaunchAgent).
+- Windows 11 native DWM glass backdrop switcher (`Mica`, `Mica Alt`, `Acrylic`, and `Solid`) with borderless custom window chrome, squircle brand header, glass active navigation pills, and unified glass buttons and inputs.
 - Local API hardening (Host header validation, Origin/Sec-Fetch-Site checks on mutating routes, CSV formula neutralization, and strict media path traversal guards).
 
 ## Prerequisites
@@ -54,8 +55,8 @@ CamUP is a local Windows and macOS desktop application for automatic USB media b
 
 Download prebuilt releases from [GitHub Releases](https://github.com/eugmars825/CamUP/releases/latest):
 
-- **Windows (`x64`):** extract `CamUP-v0.2.0-windows-x64.zip` and launch `CamUP\CamUP.exe`.
-- **macOS (`arm64` Apple Silicon & `x86_64` Intel):** extract `CamUP-v0.2.0-macos-arm64.zip` or `CamUP-v0.2.0-macos-x86_64.zip`. Each bundle includes native `rclone`, `instapi360`, `uv`, and the prebuilt UI inside `CamUP.app`. Double-click `Install_CamUP.command` (clears quarantine, copies `CamUP.app` into `/Applications`, sets up an isolated Python 3.12 runtime in `~/Library/Application Support/CamUP/venv`, and launches CamUP), or drag `CamUP.app` into `/Applications` and run `xattr -cr /Applications/CamUP.app` before first launch. Subsequent launches run offline.
+- **Windows (`x64`):** extract `CamUP-v0.3.0-windows-x64.zip` and launch `CamUP\CamUP.exe`.
+- **macOS (`arm64` Apple Silicon & `x86_64` Intel):** extract `CamUP-v0.3.0-macos-arm64.zip` or `CamUP-v0.3.0-macos-x86_64.zip`. Each bundle includes native `rclone`, `instapi360`, `uv`, and the prebuilt UI inside `CamUP.app`. Double-click `Install_CamUP.command` (clears quarantine, copies `CamUP.app` into `/Applications`, sets up an isolated Python 3.12 runtime in `~/Library/Application Support/CamUP/venv`, and launches CamUP), or drag `CamUP.app` into `/Applications` and run `xattr -cr /Applications/CamUP.app` before first launch. Subsequent launches run offline.
 
 Verify downloads against the matching `SHA256SUMS-*.txt` file.
 
