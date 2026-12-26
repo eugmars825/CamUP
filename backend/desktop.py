@@ -510,6 +510,18 @@ class DesktopWindow:
                                 ns_win.setStyleMask_(mask | full_size_mask)
                             ns_win.setTitlebarAppearsTransparent_(True)
                             ns_win.setTitleVisibility_(title_hidden)
+                            if hasattr(ns_win, "setTitlebarSeparatorStyle_"):
+                                ns_win.setTitlebarSeparatorStyle_(
+                                    getattr(AppKit, "NSTitlebarSeparatorStyleNone", 0)
+                                )
+                            for btn_id in (
+                                AppKit.NSWindowCloseButton,
+                                AppKit.NSWindowMiniaturizeButton,
+                                AppKit.NSWindowZoomButton,
+                            ):
+                                btn = ns_win.standardWindowButton_(btn_id)
+                                if btn is not None:
+                                    btn.setHidden_(False)
                             ns_win.setBackgroundColor_(bg_color)
                             cv = ns_win.contentView()
                             if cv is not None and hasattr(cv, "setUnderPageBackgroundColor_"):
@@ -687,6 +699,8 @@ class DesktopWindow:
             min_size=(860, 600),
             background_color="#131210",
             transparent=(sys.platform == "win32"),
+            frameless=(sys.platform == "darwin"),
+            easy_drag=False,
             hidden=self.start_hidden,
             text_select=True,
         )
