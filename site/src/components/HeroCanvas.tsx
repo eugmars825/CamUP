@@ -179,9 +179,10 @@ export function HeroCanvas({ theme }: HeroCanvasProps) {
     const fitCamera = (cw: number, ch: number) => {
       const aspect = cw / Math.max(ch, 1);
       camera.aspect = aspect;
-      camera.position.z = aspect < 1.3 ? 8.8 * (1.3 / Math.max(aspect, 0.82)) : 8.8;
-      camera.position.y = aspect < 1.3 ? 1.15 : 1.8;
-      camera.lookAt(0, aspect < 1.3 ? -0.35 : 0, 0);
+      const narrow = aspect < 1.35;
+      camera.position.z = narrow ? 8.8 * (1.55 / Math.max(aspect, 0.78)) : 8.8;
+      camera.position.y = narrow ? 1.15 : 1.8;
+      camera.lookAt(narrow ? -0.22 : 0, narrow ? -0.35 : 0, 0);
       camera.updateProjectionMatrix();
       renderer.setSize(cw, ch, false);
     };

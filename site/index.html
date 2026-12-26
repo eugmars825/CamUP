@@ -15,7 +15,10 @@
       try {
         var saved = localStorage.getItem("camup-site-theme");
         var theme = saved === "light" || saved === "dark" ? saved : "dark";
+        var savedMat = localStorage.getItem("camup-site-material");
+        var material = savedMat === "acrylic" || savedMat === "mica" || savedMat === "solid" ? savedMat : "acrylic";
         document.documentElement.setAttribute("data-theme", theme);
+        document.documentElement.setAttribute("data-material", material);
       } catch (e) {}
     })();
   </script>

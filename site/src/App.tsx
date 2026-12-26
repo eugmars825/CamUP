@@ -1,63 +1,73 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { HeroCanvas } from "./components/HeroCanvas";
 import { PipelineDiagram } from "./components/PipelineDiagram";
 import {
   CameraDockIcon,
   CheckIcon,
+  ChevronDownIcon,
   CloseIcon,
   CopyIcon,
   DownloadIcon,
   ExpandIcon,
+  LayersIcon,
   MenuIcon,
   MoonIcon,
   SunIcon,
 } from "./components/Icons";
 
 type Theme = "dark" | "light";
+type Material = "acrylic" | "mica" | "solid";
+
 const spring = { type: "spring" as const, stiffness: 450, damping: 36, mass: 0.8 };
+
+const MATERIALS: Array<{ id: Material; label: string; desc: string }> = [
+  { id: "acrylic", label: "Acrylic", desc: "Frosted translucent glass" },
+  { id: "mica", label: "Mica", desc: "Soft wallpaper-tinted glass" },
+  { id: "solid", label: "Solid", desc: "Opaque high-contrast surface" },
+];
 
 const SHOTS = [
   {
     id: "dock",
-    label: "Live Dock (Dark)",
+    label: "Live Dock (Acrylic)",
     src: "./media/01-live-dock-dark.png",
-    alt: "CamUP Live Dock in Darkroom Mode showing automatic USB camera detection for Insta360 and DJI Action",
-    caption: "Live Dock (Darkroom Mode): detects plugged-in Insta360 and DJI Action volumes with clip-group details and recent verified runs.",
+    alt: "CamUP Live Dock in Darkroom Acrylic Mode showing live USB camera detection for Insta360 X4 and DJI Osmo Action 5 Pro",
+    caption: "Live Dock (Darkroom Acrylic): detects plugged-in Insta360 and DJI Action volumes with real frosted Windows 11 glass chrome.",
   },
   {
     id: "dest",
     label: "Destinations",
     src: "./media/02-destinations.png",
-    alt: "CamUP Destinations view showing multi-target backup fan-out across clouds and local folders",
-    caption: "Multi-target fan-out combining Google Drive, OneDrive, Dropbox, S3/R2, Backblaze B2, SFTP, WebDAV, and local or NAS folders.",
+    alt: "CamUP Destinations view in Darkroom Acrylic Mode showing multi-target backup fan-out across clouds and NAS",
+    caption: "Destinations (Darkroom Acrylic): multi-target fan-out across Google Drive, Studio NAS, and Cloudflare R2 with inline checks.",
   },
   {
     id: "history",
     label: "Backup History",
     src: "./media/03-backup-history.png",
-    alt: "CamUP Backup History view with searchable SQLite deduplication ledger",
-    caption: "Searchable SQLite deduplication ledger tracking verified SHA-256 fast-hashes, capture dates, remote paths, and CSV export.",
+    alt: "CamUP Backup History view in Darkroom Acrylic Mode with searchable SQLite deduplication ledger",
+    caption: "Backup History (Darkroom Acrylic): searchable SQLite deduplication ledger tracking verified SHA-256 hashes and CSV export.",
   },
   {
     id: "rules",
-    label: "Rules (Daylight)",
+    label: "Rules (Daylight Acrylic)",
     src: "./media/04-rules-daylight.png",
-    alt: "CamUP Rules and System in Daylight Mode showing folder organization templates",
-    caption: "Rules & System (Daylight Mode): folder templates with live path preview, proxy/RAW sidecar filters, concurrency, and tray startup.",
+    alt: "CamUP Rules and System in Daylight Acrylic Mode showing folder organization templates and appearance controls",
+    caption: "Rules & System (Daylight Acrylic): folder templates with live path preview, proxy/RAW toggles, concurrency, and glass controls.",
   },
 ];
 
 const CAMERAS = [
-  { id: "insta360", label: "Insta360", sampleDir: "Camera01", file: "VID_20261222_164512_00_004.insv", size: "4.18 GB" },
-  { id: "dji", label: "DJI Action", sampleDir: "DJI_001", file: "DJI_20261222164512_0014_D.MP4", size: "2.64 GB" },
+  { id: "insta360", label: "Insta360", sampleDir: "Camera01", file: "VID_20261226_091500_00_014.insv", size: "4.28 GB" },
+  { id: "dji", label: "DJI Action", sampleDir: "DJI_001", file: "DJI_20261225184210_0012_D.MP4", size: "2.15 GB" },
   { id: "dcim", label: "Generic DCIM", sampleDir: "100MEDIA", file: "DSC04819.ARW", size: "48.2 MB" },
 ];
 
 const TEMPLATES = [
-  { id: "date-cam", label: "Date / Camera", build: (cam: string, file: string) => `CamUP/2026/2026-12-22/${cam}/${file}` },
-  { id: "cam-ym", label: "Camera / Year-Month", build: (cam: string, file: string) => `CamUP/${cam}/2026-12/${file}` },
-  { id: "flat", label: "Shoot Flat", build: (_cam: string, file: string) => `CamUP/2026-12-22/${file}` },
+  { id: "cam-date", label: "Camera / Date", build: (cam: string, file: string) => `CamUP/${cam}/2026-12-26/${file}` },
+  { id: "date-cam", label: "Date / Camera", build: (cam: string, file: string) => `CamUP/2026-12-26/${cam}/${file}` },
+  { id: "flat", label: "Shoot Flat", build: (_cam: string, file: string) => `CamUP/2026-12-26/${file}` },
 ];
 
 const RELEASES = {
@@ -66,7 +76,7 @@ const RELEASES = {
     files: [
       {
         name: "CamUP-v0.3.0-windows-x64.zip",
-        meta: "Windows x64 portable bundle | Extract and launch CamUP\\CamUP.exe (requires WebView2 Runtime)",
+        meta: "80.1 MB | Extract and launch CamUP\\CamUP.exe (Windows 11 Acrylic/Mica + WebView2)",
         url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-windows-x64.zip",
       },
       {
@@ -84,7 +94,7 @@ python -m backend.main --mode app`,
     files: [
       {
         name: "CamUP-v0.3.0-macos-arm64.zip",
-        meta: "Apple Silicon bundle with rclone, instapi360, uv, and prebuilt UI",
+        meta: "48.3 MB | Apple Silicon bundle with native rclone, instapi360, uv, and prebuilt UI",
         url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-arm64.zip",
       },
       {
@@ -103,7 +113,7 @@ python -B build_mac.py`,
     files: [
       {
         name: "CamUP-v0.3.0-macos-x86_64.zip",
-        meta: "Intel macOS bundle with native rclone, instapi360, and uv",
+        meta: "63.4 MB | Intel macOS bundle with native rclone, instapi360, and uv",
         url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-x86_64.zip",
       },
       {
@@ -122,6 +132,15 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(() =>
     typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark"
   );
+  const [material, setMaterial] = useState<Material>(() => {
+    if (typeof document !== "undefined") {
+      const m = document.documentElement.getAttribute("data-material");
+      if (m === "acrylic" || m === "mica" || m === "solid") return m;
+    }
+    return "acrylic";
+  });
+  const [matOpen, setMatOpen] = useState(false);
+  const [matFocusIdx, setMatFocusIdx] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [shotId, setShotId] = useState(SHOTS[0].id);
   const [cameraId, setCameraId] = useState(CAMERAS[0].id);
@@ -129,11 +148,15 @@ export function App() {
   const [osKey, setOsKey] = useState<keyof typeof RELEASES>("windows");
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
   const menuRef = useRef<HTMLButtonElement>(null);
+  const matMenuRef = useRef<HTMLDivElement>(null);
+  const matTriggerRef = useRef<HTMLButtonElement>(null);
 
   const shot = SHOTS.find((s) => s.id === shotId) ?? SHOTS[0];
   const camera = CAMERAS.find((c) => c.id === cameraId) ?? CAMERAS[0];
   const tpl = TEMPLATES.find((t) => t.id === tplId) ?? TEMPLATES[0];
+  const activeMat = MATERIALS.find((m) => m.id === material) ?? MATERIALS[0];
   const previewPath = tpl.build(camera.label.replace(/\s+/g, "_"), camera.file);
   const activeRelease = RELEASES[osKey];
 
@@ -143,15 +166,75 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
+    document.documentElement.setAttribute("data-material", material);
+    try { localStorage.setItem("camup-site-material", material); } catch {}
+  }, [material]);
+
+  useEffect(() => {
+    if (!matOpen) return;
+    const onOutside = (ev: MouseEvent) => {
+      if (matMenuRef.current && !matMenuRef.current.contains(ev.target as Node)) {
+        setMatOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", onOutside);
+    return () => window.removeEventListener("mousedown", onOutside);
+  }, [matOpen]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (matOpen) { setMatOpen(false); matTriggerRef.current?.focus(); }
         if (lightboxOpen) setLightboxOpen(false);
         if (mobileOpen) { setMobileOpen(false); menuRef.current?.focus(); }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [lightboxOpen, mobileOpen]);
+  }, [lightboxOpen, mobileOpen, matOpen]);
+
+  const handleMatToggle = () => {
+    setMatOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        const idx = MATERIALS.findIndex((m) => m.id === material);
+        setMatFocusIdx(idx >= 0 ? idx : 0);
+      }
+      return next;
+    });
+  };
+
+  const handleMatKeyDown = (ev: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!matOpen) {
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp" || ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        handleMatToggle();
+      }
+      return;
+    }
+    if (ev.key === "ArrowDown") {
+      ev.preventDefault();
+      setMatFocusIdx((i) => (i + 1) % MATERIALS.length);
+    } else if (ev.key === "ArrowUp") {
+      ev.preventDefault();
+      setMatFocusIdx((i) => (i - 1 + MATERIALS.length) % MATERIALS.length);
+    } else if (ev.key === "Home") {
+      ev.preventDefault();
+      setMatFocusIdx(0);
+    } else if (ev.key === "End") {
+      ev.preventDefault();
+      setMatFocusIdx(MATERIALS.length - 1);
+    } else if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      setMaterial(MATERIALS[matFocusIdx].id);
+      setMatOpen(false);
+      matTriggerRef.current?.focus();
+    } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      setMatOpen(false);
+      matTriggerRef.current?.focus();
+    }
+  };
 
   const copyText = async (key: string, value: string) => {
     try { await navigator.clipboard.writeText(value); } catch {}
@@ -161,12 +244,17 @@ export function App() {
 
   return (
     <>
+      <div className="site-ambient" aria-hidden="true" />
       <a className="skip-link" href="#main-content">Skip to main content</a>
+
       <header className="site-header">
         <div className="f2-container header-inner">
           <a href="#top" className="brand-link">
             <span className="brand-icon-box"><CameraDockIcon size={18} /></span>
-            <span>CamUP</span>
+            <span className="brand-copy">
+              <span className="brand-name">CamUP</span>
+              <span className="brand-tagline">Auto camera backup</span>
+            </span>
           </a>
 
           <nav className="desktop-nav" aria-label="Primary navigation">
@@ -176,6 +264,54 @@ export function App() {
           </nav>
 
           <div className="header-actions">
+            <div className="material-menu" ref={matMenuRef} onKeyDown={handleMatKeyDown}>
+              <button
+                ref={matTriggerRef}
+                type="button"
+                className={`material-trigger${matOpen ? " open" : ""}`}
+                aria-haspopup="listbox"
+                aria-expanded={matOpen}
+                aria-label={`Surface material: ${activeMat.label}`}
+                data-material-trigger
+                onClick={handleMatToggle}
+              >
+                <LayersIcon size={17} />
+                <span className="material-label">{activeMat.label}</span>
+                <span className="material-chevron"><ChevronDownIcon size={15} /></span>
+              </button>
+              <div
+                className={`material-popover${matOpen ? " open" : ""}`}
+                role="listbox"
+                aria-label="Glass surface material"
+              >
+                {MATERIALS.map((opt, idx) => {
+                  const selected = opt.id === material;
+                  const active = idx === matFocusIdx;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      className={`material-option${selected ? " selected" : ""}${active ? " active" : ""}`}
+                      onMouseEnter={() => setMatFocusIdx(idx)}
+                      onClick={() => {
+                        setMaterial(opt.id);
+                        setMatOpen(false);
+                        matTriggerRef.current?.focus();
+                      }}
+                    >
+                      <span className="material-option-copy">
+                        <span className="material-option-label">{opt.label}</span>
+                        <span className="material-option-desc">{opt.desc}</span>
+                      </span>
+                      {selected ? <span className="material-check"><CheckIcon size={16} /></span> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <button
               type="button"
               className="ctrl-btn"
@@ -186,6 +322,7 @@ export function App() {
               {theme === "dark" ? <SunIcon size={18} /> : <MoonIcon size={18} />}
               <span className="theme-label">{theme === "dark" ? "Daylight" : "Darkroom"}</span>
             </button>
+
             <button
               ref={menuRef}
               type="button"
@@ -217,7 +354,11 @@ export function App() {
               <HeroCanvas theme={theme} />
             </div>
             <div className="hero-copy-col">
-              <h1 className="hero-title">Automatic USB & cloud backup for action cameras</h1>
+              <span className="hero-eyebrow">
+                <span className="hero-eyebrow-dot" aria-hidden="true" />
+                <span>v0.3.0 | Windows 11 Acrylic &amp; macOS</span>
+              </span>
+              <h1 className="hero-title">Automatic USB &amp; cloud backup for action cameras</h1>
               <p className="hero-lede">
                 Plug in an Insta360, DJI Action, or DCIM camera card and CamUP copies verified media to Google Drive, rclone clouds, and local NAS folders while keeping every original untouched.
               </p>
@@ -229,9 +370,9 @@ export function App() {
                 <a className="btn-secondary" href="https://github.com/eugmars825/CamUP">View GitHub Repo</a>
               </div>
               <dl className="hero-specs tabular-nums">
-                <div><dt>PLATFORMS</dt><dd>Win x64 / macOS</dd></div>
-                <div><dt>DEDUPE</dt><dd>SQLite SHA-256</dd></div>
-                <div><dt>LICENSE</dt><dd>MITNC-1.0</dd></div>
+                <div className="hero-spec-tile"><dt>PLATFORMS</dt><dd>Win x64 / macOS</dd></div>
+                <div className="hero-spec-tile"><dt>DEDUPE</dt><dd>SQLite SHA-256</dd></div>
+                <div className="hero-spec-tile"><dt>LICENSE</dt><dd>MITNC-1.0</dd></div>
               </dl>
             </div>
           </div>
@@ -240,13 +381,13 @@ export function App() {
         <section id="previewer" className="band band-alt">
           <div className="f2-container">
             <div className="section-head">
-              <h2 className="section-title">Folder Organization & Deduplication Flow</h2>
+              <h2 className="section-title">Folder Organization &amp; Deduplication Flow</h2>
               <p className="section-desc">
                 Preview how CamUP normalizes sample filenames (illustrative layout examples) across supported camera types before uploading over rclone.
               </p>
             </div>
 
-            <div className="previewer-card viewfinder-frame">
+            <div className="previewer-card">
               <div className="previewer-controls">
                 <div>
                   <span className="ctrl-group-label">CAMERA VOLUME</span>
@@ -297,9 +438,9 @@ export function App() {
         <section id="console" className="band">
           <div className="f2-container">
             <div className="section-head">
-              <h2 className="section-title">Console Views (Darkroom & Daylight)</h2>
+              <h2 className="section-title">Console Views (Live Acrylic Glass)</h2>
               <p className="section-desc">
-                Actual screenshots from the CamUP desktop interface powered by pywebview (Edge WebView2 on Windows, WKWebView on macOS) and FastAPI.
+                Actual screenshots from the CamUP v0.3.0 desktop window running live Windows 11 DWM Acrylic glass with borderless custom chrome.
               </p>
             </div>
 
@@ -326,10 +467,10 @@ export function App() {
                     height={900}
                     fetchPriority={shot.id === "dock" ? "high" : "auto"}
                     className="gallery-img"
-                    initial={{ opacity: 0.3, filter: "blur(4px)" }}
-                    animate={{ opacity: 1, filter: "blur(0px)" }}
-                    exit={{ opacity: 0.3 }}
-                    transition={{ duration: 0.2 }}
+                    initial={{ opacity: 0.92 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0.92 }}
+                    transition={{ duration: 0.16 }}
                   />
                 </AnimatePresence>
               </button>

@@ -496,7 +496,7 @@ def build_package(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Package portable macOS CamUP.app release zips.")
-    parser.add_argument("--version", default="v0.2.0")
+    parser.add_argument("--version", default="v0.3.0")
     parser.add_argument("--arch", choices=["arm64", "x86_64", "both"], default="both")
     parser.add_argument("--out-dir", default=str(ROOT_DIR / "dist" / "release"))
     parser.add_argument("--bin-cache-dir", default="")
