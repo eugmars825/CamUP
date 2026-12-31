@@ -459,8 +459,11 @@ class ApiTests(unittest.TestCase):
 
         class _FakeNSWindow:
             def __init__(self, content_view: object | None = None, frame: _FakeRect | None = None) -> None:
-                self._content_view = content_view
                 self._frame = frame or _FakeRect(0, 0, 1240, 820)
+                self._theme_frame = _FakeNSView(self._frame)
+                self._content_view = content_view
+                if self._content_view is not None:
+                    self._content_view._superview = self._theme_frame
                 self.opaque: bool | None = None
                 self.has_shadow: bool | None = None
                 self.bg_color: object = None
@@ -474,6 +477,8 @@ class ApiTests(unittest.TestCase):
                 if self._content_view is not None:
                     self._content_view._superview = None
                 self._content_view = view
+                if view is not None:
+                    view._superview = self._theme_frame
 
             def frame(self) -> _FakeRect:
                 return self._frame
@@ -539,6 +544,7 @@ class ApiTests(unittest.TestCase):
             self.assertFalse(wk.wants_layer_called)
             self.assertFalse(wk.layer_called)
             self.assertFalse(vev.wants_layer_called)
+            self.assertFalse(vev.layer_called)
             self.assertEqual(wk.kv_values, {"drawsBackground": False})
             self.assertIs(wk.under_page_bg, clear)
             self.assertFalse(win.opaque)
@@ -549,10 +555,11 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(vev.state, 1)
             self.assertEqual(vev.material, expected_mat)
 
-        # Case 2: wk already started as ns_win.contentView()
+        # Case 2: wk already started as ns_win.contentView() inside NSThemeFrame
         call_log.clear()
         wk2 = _FakeWKWebView(_FakeRect(0, 0, 1240, 820))
         win2 = _FakeNSWindow(content_view=wk2)
+        self.assertIs(wk2.superview(), win2._theme_frame)
         root2, vev2, ok2 = _configure_mac_window_vibrancy(
             win2,
             wk2,
@@ -607,6 +614,27 @@ class ApiTests(unittest.TestCase):
         self.assertIs(win2.bg_color, clear)
         self.assertEqual(wk2.kv_values, {"drawsBackground": False})
         self.assertIs(wk2.under_page_bg, clear)
+
+        # Case 4: legacy fallback to drawsTransparentBackground when drawsBackground raises
+        class _LegacyWKWebView(_FakeWKWebView):
+            def setValue_forKey_(self, value: object, key: str) -> None:
+                if key == "drawsBackground":
+                    raise KeyError("drawsBackground")
+                super().setValue_forKey_(value, key)
+
+        wk4 = _LegacyWKWebView(_FakeRect(0, 0, 1240, 820))
+        win4 = _FakeNSWindow(content_view=_FakeNSView(_FakeRect(0, 0, 1240, 820)))
+        _r4, _v4, ok4_acr = _configure_mac_window_vibrancy(
+            win4, wk4, fake_appkit, theme="dark", material="acrylic", bg_color=bg, clear_color=clear
+        )
+        self.assertTrue(ok4_acr)
+        self.assertEqual(wk4.kv_values, {"drawsTransparentBackground": True})
+
+        _r4b, _v4b, ok4_sol = _configure_mac_window_vibrancy(
+            win4, wk4, fake_appkit, theme="light", material="solid", bg_color=bg, clear_color=clear
+        )
+        self.assertTrue(ok4_sol)
+        self.assertEqual(wk4.kv_values, {"drawsTransparentBackground": False})
 
     def test_security_guards_csv_sanitization_and_readonly_check(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import plistlib
+import re
 import struct
 import tempfile
 import unittest
@@ -158,16 +159,22 @@ class MacOSPackagingTests(unittest.TestCase):
     def test_macos_release_workflow_avoids_pipefail_sigpipe(self) -> None:
         workflow_path = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "release-macos.yml"
         text = workflow_path.read_text(encoding="utf-8")
-        self.assertNotIn(
-            "| head",
-            text,
-            "Avoid '| head' under 'set -euo pipefail' (causes SIGPIPE exit 141); use \"sed -n '1p'\" or print directly.",
+        forbidden = (
+            (
+                r"\|\s*head\b",
+                "Avoid '| head' under 'set -euo pipefail' (SIGPIPE exit 141); use \"sed -n '1p'\" or print directly.",
+            ),
+            (
+                r"\|\s*grep\b[^|\n]*\s-[A-Za-z]*[qm]",
+                "Avoid '| grep -q/-m' under 'set -euo pipefail' (SIGPIPE exit 141); capture output first and use 'grep -Fx'.",
+            ),
+            (
+                r"\|\s*sed\b[^|\n]*[0-9]*q\b",
+                "Avoid early-quit '| sed ... q' under 'set -euo pipefail' (SIGPIPE exit 141); use \"sed -n '1p'\" to drain stdin.",
+            ),
         )
-        self.assertNotIn(
-            "| grep -q",
-            text,
-            "Avoid '| grep -q' under 'set -euo pipefail' (causes SIGPIPE exit 141); capture output first and use 'grep -Fx'.",
-        )
+        for pattern, message in forbidden:
+            self.assertIsNone(re.search(pattern, text), message)
 
 
 if __name__ == "__main__":
