@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../api";
-import { previewFolderPath } from "../format";
-import type { AutostartStatus, GlassMaterial, Settings, ThemeMode } from "../types";
-import { IconCheck, IconClose, IconMoon, IconPlus, IconSun } from "../components/Icons";
+import { formatBytes, previewFolderPath } from "../format";
+import type { AutostartStatus, GlassMaterial, Settings, ThemeMode, UpdateStatus } from "../types";
+import { IconCheck, IconClose, IconDownload, IconMoon, IconPlus, IconScan, IconSun } from "../components/Icons";
 import { MaterialMenu } from "../components/MaterialMenu";
 
 interface RulesSettingsViewProps {
   settings: Settings;
   autostart: AutostartStatus;
+  updateStatus: UpdateStatus | null;
+  onUpdateStatusChange: (status: UpdateStatus) => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
   material: GlassMaterial;
@@ -32,6 +34,8 @@ function clampBandwidth(raw: string): number {
 export function RulesSettingsView({
   settings,
   autostart,
+  updateStatus,
+  onUpdateStatusChange,
   theme,
   onToggleTheme,
   material,
@@ -49,6 +53,7 @@ export function RulesSettingsView({
   const [ruleError, setRuleError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [startupBusy, setStartupBusy] = useState(false);
+  const [updateBusy, setUpdateBusy] = useState(false);
 
   const parsedTransfers = clampTransfers(transferText);
   const parsedBandwidth = clampBandwidth(bwText);
@@ -146,6 +151,91 @@ export function RulesSettingsView({
   };
 
   const isMac = autostart.platform === "darwin";
+  const autoCheckUpdates = settings.auto_check_updates !== false;
+  const isUpdateActive =
+    updateBusy ||
+    updateStatus?.status === "checking" ||
+    updateStatus?.status === "downloading" ||
+    updateStatus?.status === "verifying" ||
+    updateStatus?.status === "installing";
+
+  const handleToggleAutoCheckUpdates = async () => {
+    try {
+      const res = await api.updateSettings({ auto_check_updates: !autoCheckUpdates });
+      onUpdated(res.settings);
+      onNotify(
+        "success",
+        res.settings.auto_check_updates ? "Auto update scan enabled" : "Auto update scan paused",
+        res.settings.auto_check_updates
+          ? "CamUP will scan GitHub Releases in the background when launched."
+          : "Use Scan for Updates anytime to check manually."
+      );
+    } catch (err) {
+      onNotify("error", "Update setting failed", err instanceof Error ? err.message : "Could not save setting.");
+    }
+  };
+
+  const handleCheckUpdates = async () => {
+    setUpdateBusy(true);
+    try {
+      const status = await api.checkForUpdates();
+      onUpdateStatusChange(status);
+      if (status.update_available && status.latest_version) {
+        onNotify("info", `CamUP v${status.latest_version} available`, "Click Download & Install to update.");
+      } else if (status.status === "error") {
+        onNotify("error", "Update check failed", status.error || "Could not reach GitHub Releases.");
+      } else {
+        onNotify("success", "CamUP is up to date", `Running v${status.current_version}.`);
+      }
+    } catch (err) {
+      onNotify("error", "Update check failed", err instanceof Error ? err.message : "Could not check for updates.");
+    } finally {
+      setUpdateBusy(false);
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    if (!updateStatus) return;
+    setUpdateBusy(true);
+    try {
+      const shouldInstall = updateStatus.install_mode !== "download_only";
+      const status = await api.installUpdate(shouldInstall);
+      onUpdateStatusChange(status);
+      onNotify(
+        "info",
+        shouldInstall ? "Downloading update" : "Downloading installer",
+        `Fetching ${status.asset_name || "release asset"} and verifying SHA-256.`
+      );
+    } catch (err) {
+      onNotify("error", "Update install failed", err instanceof Error ? err.message : "Could not start update.");
+    } finally {
+      setUpdateBusy(false);
+    }
+  };
+
+  const updateBadge = (() => {
+    if (!updateStatus) return { label: "Not checked", tone: "neutral" };
+    switch (updateStatus.status) {
+      case "checking":
+        return { label: "Scanning...", tone: "info" };
+      case "available":
+        return { label: `v${updateStatus.latest_version} available`, tone: "warning" };
+      case "downloading":
+        return { label: `Downloading ${updateStatus.percent}%`, tone: "info" };
+      case "verifying":
+        return { label: "Verifying SHA-256", tone: "info" };
+      case "installing":
+        return { label: "Installing & restarting", tone: "success" };
+      case "downloaded":
+        return { label: "Downloaded", tone: "success" };
+      case "error":
+        return { label: "Check failed", tone: "error" };
+      case "up_to_date":
+        return { label: "Up to date", tone: "success" };
+      default:
+        return { label: "Ready to scan", tone: "neutral" };
+    }
+  })();
 
   const handleAutostartToggle = async () => {
     setStartupBusy(true);
@@ -455,6 +545,121 @@ export function RulesSettingsView({
               id="settings-material-menu"
             />
           </div>
+        </div>
+      </section>
+
+      <section className="section-block panel" aria-labelledby="updates-heading">
+        <h2 id="updates-heading" className="section-heading">
+          Software Updates
+        </h2>
+        <div className="settings-row">
+          <div className="settings-copy">
+            <h3>Automatically scan for new versions</h3>
+            <p>Check GitHub Releases quietly when CamUP starts and alert you when a newer build is available.</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoCheckUpdates}
+            aria-label="Toggle automatic update scan"
+            className="switch"
+            onClick={handleToggleAutoCheckUpdates}
+          >
+            <span className="switch-thumb" />
+          </button>
+        </div>
+
+        <div className="settings-row settings-row-stack">
+          <div className="update-header-row">
+            <div className="settings-copy">
+              <div className="update-title-line">
+                <h3>Version {updateStatus ? `v${updateStatus.current_version}` : ""}</h3>
+                <span className={`status-tag ${updateBadge.tone}`}>{updateBadge.label}</span>
+              </div>
+              <p className="update-meta">
+                {updateStatus?.last_checked_at
+                  ? `Last checked ${new Date(updateStatus.last_checked_at).toLocaleString()}`
+                  : "Has not scanned GitHub Releases yet."}
+                {updateStatus?.update_available && updateStatus.asset_name
+                  ? ` · ${updateStatus.asset_name}${updateStatus.asset_size > 0 ? ` (${formatBytes(updateStatus.asset_size)})` : ""}`
+                  : ""}
+              </p>
+            </div>
+            <div className="update-actions">
+              <button
+                id="btn-check-updates"
+                type="button"
+                className="btn"
+                disabled={isUpdateActive}
+                onClick={handleCheckUpdates}
+              >
+                <IconScan />
+                <span>{updateStatus?.status === "checking" ? "Scanning..." : "Scan for Updates"}</span>
+              </button>
+              {updateStatus?.update_available && updateStatus.asset_name ? (
+                <button
+                  id="btn-install-update"
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={isUpdateActive}
+                  onClick={handleInstallUpdate}
+                >
+                  <IconDownload />
+                  <span>
+                    {updateStatus.install_mode === "download_only"
+                      ? "Download Installer"
+                      : "Download & Install"}
+                  </span>
+                </button>
+              ) : null}
+              {updateStatus?.release_url ? (
+                <a
+                  href={updateStatus.release_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-sm"
+                >
+                  Release Notes
+                </a>
+              ) : null}
+            </div>
+          </div>
+
+          {updateStatus?.update_available && updateStatus.release_notes ? (
+            <p className="update-notes">{updateStatus.release_notes}</p>
+          ) : null}
+
+          {updateStatus &&
+          (updateStatus.status === "downloading" || updateStatus.status === "verifying") ? (
+            <div className="update-progress-wrap" aria-live="polite">
+              <div className="update-progress-track">
+                <div
+                  className="update-progress-fill"
+                  style={{
+                    width: `${updateStatus.status === "verifying" ? 100 : Math.max(4, updateStatus.percent)}%`,
+                  }}
+                />
+              </div>
+              <span className="update-meta mono">
+                {updateStatus.status === "verifying"
+                  ? "Verifying SHA-256 checksum..."
+                  : `${formatBytes(updateStatus.bytes_done)} / ${formatBytes(updateStatus.total_bytes || updateStatus.asset_size)} (${updateStatus.percent}%)`}
+              </span>
+            </div>
+          ) : null}
+
+          {updateStatus?.status === "downloaded" && updateStatus.downloaded_path ? (
+            <div className="path-preview mono">
+              {updateStatus.sha256_verified ? "SHA-256 verified · " : ""}
+              {updateStatus.downloaded_path}
+            </div>
+          ) : null}
+
+          {updateStatus?.status === "error" && updateStatus.error ? (
+            <p className="field-hint text-status-error" role="alert">
+              {updateStatus.error}
+            </p>
+          ) : null}
         </div>
       </section>
 

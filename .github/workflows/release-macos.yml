@@ -121,8 +121,14 @@ jobs:
           cp "${INST_BIN}" bin/instapi360
           chmod 0755 bin/instapi360
           rm -rf tmp_dl
-          ./bin/rclone version | head -n 1
-          ./bin/instapi360 --version
+          if [ "${{ matrix.cross_build }}" = "true" ]; then
+            lipo -archs bin/rclone | grep -qw "${{ matrix.arch }}"
+            lipo -archs bin/instapi360 | grep -qw "${{ matrix.arch }}"
+            echo "Verified ${{ matrix.arch }} Mach-O slices for bin/rclone and bin/instapi360"
+          else
+            ./bin/rclone version | head -n 1
+            ./bin/instapi360 --version
+          fi
 
       - name: Build, sign, smoke-test, and package CamUP.app
         run: |

@@ -6,7 +6,9 @@ import asyncio
 import csv
 import io
 import json
+import os
 import sys
+import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -32,10 +34,12 @@ from .models import (
     DestinationUpdate,
     FolderIngestRequest,
     SettingsUpdate,
+    UpdateInstallRequest,
     WindowAppearanceUpdate,
     WindowControlRequest,
 )
 from .rclone_service import RcloneService, validate_remote_name
+from .updater import UpdateService
 from .usb_watcher import ConnectedDevice, USBWatcher
 
 
@@ -46,7 +50,7 @@ def _fmt_drive(drive_id: str) -> str:
 class AppContext:
     """Holds long-lived services attached to a FastAPI app instance."""
 
-    def __init__(self, on_notify: Any = None) -> None:
+    def __init__(self, on_notify: Any = None, on_request_quit: Any = None) -> None:
         self.started_at = time.monotonic()
         self.db = Database(get_db_path())
         self.db.reconcile_interrupted_jobs()
@@ -60,6 +64,14 @@ class AppContext:
             self.broker,
             INSTAPI_BIN,
             metrics=self.metrics,
+            on_notify=on_notify,
+        )
+        self.updater = UpdateService(
+            db=self.db,
+            broker=self.broker,
+            current_version=__version__,
+            get_active_job_count=lambda: self.engine.active_job_count() + self.cloud.active_job_count(),
+            on_request_quit=on_request_quit,
             on_notify=on_notify,
         )
         self.watcher = USBWatcher(
@@ -127,15 +139,25 @@ def create_app(
     on_pick_folder: Any = None,
     on_apply_appearance: Any = None,
     on_window_control: Any = None,
+    on_request_quit: Any = None,
 ) -> FastAPI:
-    ctx = AppContext(on_notify=on_notify)
+    ctx = AppContext(on_notify=on_notify, on_request_quit=on_request_quit)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         ctx.watcher.start()
+        update_timer: threading.Timer | None = None
+        if os.environ.get("CAMUP_DISABLE_UPDATE_CHECK") != "1" and bool(
+            ctx.db.get_settings().get("auto_check_updates", True)
+        ):
+            update_timer = threading.Timer(4.0, ctx.updater.check_for_updates, kwargs={"force": False})
+            update_timer.daemon = True
+            update_timer.start()
         try:
             yield
         finally:
+            if update_timer is not None:
+                update_timer.cancel()
             ctx.watcher.stop()
 
     app = FastAPI(title="CamUP", version=__version__, lifespan=lifespan)
@@ -264,6 +286,7 @@ def create_app(
             "ledger_totals": ctx.db.ledger_totals(),
             "rclone_available": ctx.rclone.is_available(),
             "instapi360_available": INSTAPI_BIN.is_file(),
+            "update_status": ctx.updater.get_status(),
         }
 
     @app.get("/api/events")
@@ -562,6 +585,23 @@ def create_app(
     def update_autostart(req: AutostartUpdate) -> dict[str, Any]:
         status = set_autostart(req.enabled)
         return {"autostart": status}
+
+    @app.get("/api/updates/status")
+    def update_status() -> dict[str, Any]:
+        return ctx.updater.get_status()
+
+    @app.post("/api/updates/check")
+    def check_updates() -> dict[str, Any]:
+        return ctx.updater.check_for_updates(force=True)
+
+    @app.post("/api/updates/install")
+    def install_update(req: UpdateInstallRequest) -> dict[str, Any]:
+        try:
+            return ctx.updater.start_download_and_install(install=req.install)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/api/cloud/insta360/status")
     def cloud_status() -> dict[str, Any]:

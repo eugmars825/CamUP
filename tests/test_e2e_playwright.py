@@ -835,17 +835,18 @@ def run_mocked_macos_titlebar_and_color_scheme_flow(
             body = json.loads(route.request.post_data or "{}")
         except Exception:
             body = {}
+        mat = body.get("material", "mica")
         route.fulfill(
             status=200,
             content_type="application/json",
             body=json.dumps({
                 "applied": True,
-                "native_backdrop": False,
+                "native_backdrop": mat != "solid",
                 "custom_chrome": False,
                 "maximized": False,
                 "platform": "darwin",
                 "theme": body.get("theme", "dark"),
-                "material": body.get("material", "mica"),
+                "material": mat,
             }),
         )
 
@@ -855,6 +856,7 @@ def run_mocked_macos_titlebar_and_color_scheme_flow(
     page.wait_for_function("document.documentElement.dataset.macTitlebar === 'true'")
 
     assert page.evaluate("document.documentElement.dataset.customChrome") == "false"
+    assert page.evaluate("document.documentElement.dataset.nativeGlass") == "true"
     assert page.locator(".window-traffic-lights").count() == 0, "macOS must not render duplicate custom traffic lights"
 
     pad_top = page.evaluate("parseFloat(getComputedStyle(document.querySelector('.sidebar')).paddingTop)")
@@ -872,6 +874,93 @@ def run_mocked_macos_titlebar_and_color_scheme_flow(
     assert "light" in light_scheme, f"Expected light color-scheme in Daylight mode, got {light_scheme!r}"
 
     evidence.append("macOS unified titlebar & color-scheme -> data-mac-titlebar=true, 0 duplicate dots, paddingTop>=38px, dark/light color-scheme pass")
+    context.close()
+
+
+def run_mocked_software_updates_flow(
+    browser: Any,
+    evidence: list[str],
+    console_errors: list[str],
+    page_errors: list[str],
+) -> None:
+    """Verify Software Updates auto-scan toggle persistence, manual scan, sidebar badge, and install UI."""
+    context = browser.new_context(viewport={"width": 1280, "height": 840})
+    page = context.new_page()
+    page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+    update_payload = {
+        "current_version": "0.4.0",
+        "status": "available",
+        "update_available": True,
+        "latest_version": "0.5.0",
+        "release_url": "https://github.com/eugmars825/CamUP/releases/tag/v0.5.0",
+        "release_notes": "Universal camera update and faster glass UI.",
+        "published_at": "2026-12-31T12:00:00Z",
+        "asset_name": "CamUP-v0.5.0-windows-x64.zip",
+        "asset_size": 84000000,
+        "bytes_done": 0,
+        "total_bytes": 84000000,
+        "percent": 0,
+        "sha256_verified": False,
+        "downloaded_path": None,
+        "install_mode": "self_replace_win",
+        "auto_check_updates": False,
+        "last_checked_at": "2026-12-31T12:00:00+00:00",
+        "error": None,
+    }
+    downloading_payload = {
+        **update_payload,
+        "status": "downloading",
+        "bytes_done": 35280000,
+        "percent": 42,
+    }
+
+    page.route(
+        "**/api/updates/check",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(update_payload),
+        ),
+    )
+    page.route(
+        "**/api/updates/install",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(downloading_payload),
+        ),
+    )
+
+    page.goto(BASE_URL, wait_until="networkidle")
+    page.get_by_role("button", name="Rules & System").click()
+    page.wait_for_selector("h2:has-text('Software Updates')")
+
+    toggle = page.get_by_role("switch", name="Toggle automatic update scan")
+    initial_checked = toggle.get_attribute("aria-checked")
+    assert initial_checked == "true", f"Expected auto_check_updates default true, got {initial_checked}"
+    toggle.click()
+    page.wait_for_selector("text=Auto update scan paused")
+
+    page.reload(wait_until="networkidle")
+    page.get_by_role("button", name="Rules & System").click()
+    page.wait_for_selector("h2:has-text('Software Updates')")
+    assert page.get_by_role("switch", name="Toggle automatic update scan").get_attribute("aria-checked") == "false"
+
+    page.locator("#btn-check-updates").click()
+    page.wait_for_selector("#btn-install-update")
+    assert "Download & Install" in page.locator("#btn-install-update").inner_text()
+    assert page.locator(".sidebar .nav-item:has-text('Rules & System') .nav-badge").inner_text().strip() == "New"
+
+    page.locator("#btn-install-update").click()
+    page.wait_for_selector(".update-progress-fill")
+    assert "42%" in page.locator(".update-progress-wrap").inner_text()
+
+    page.get_by_role("switch", name="Toggle automatic update scan").click()
+    page.wait_for_selector("text=Auto update scan enabled")
+
+    evidence.append("Software Updates -> auto-scan toggle persistence, Scan for Updates, sidebar New badge, Download & Install progress pass")
     context.close()
 
 
@@ -902,6 +991,7 @@ def run_e2e(screenshot_dir: Path | None = None) -> list[str]:
         env = dict(os.environ)
         env["CAMUP_DATA_DIR"] = str(tmp_path / "data")
         env["CAMUP_DISABLE_USB_WATCHER"] = "1"
+        env["CAMUP_DISABLE_UPDATE_CHECK"] = "1"
         env["CAMUP_PORT"] = str(TEST_PORT)
 
         proc = subprocess.Popen(
@@ -1364,6 +1454,9 @@ def run_e2e(screenshot_dir: Path | None = None) -> list[str]:
 
                 # Pass 5: Route-mocked native macOS unified titlebar & WKWebView color-scheme.
                 run_mocked_macos_titlebar_and_color_scheme_flow(browser, evidence, console_errors, page_errors)
+
+                # Pass 6: Route-mocked Software Updates scan toggle & one-click install flow.
+                run_mocked_software_updates_flow(browser, evidence, console_errors, page_errors)
 
                 browser.close()
 

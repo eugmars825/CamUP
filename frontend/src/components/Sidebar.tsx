@@ -37,6 +37,7 @@ interface SidebarProps {
   sseConnected: boolean;
   deviceCount: number;
   destinationCount: number;
+  updateAvailable?: boolean;
   customChrome?: boolean;
   windowMaximized?: boolean;
   onStartWindowDrag?: () => void;
@@ -79,6 +80,7 @@ export function Sidebar({
   sseConnected,
   deviceCount,
   destinationCount,
+  updateAvailable = false,
   customChrome = false,
   windowMaximized = false,
   onStartWindowDrag,
@@ -350,6 +352,7 @@ export function Sidebar({
               {LEDGER_NAV.map((item) => {
                 const Icon = item.icon;
                 const active = activeView === item.id;
+                const showUpdateBadge = item.id === "settings" && updateAvailable;
                 return (
                   <button
                     key={item.id}
@@ -361,6 +364,11 @@ export function Sidebar({
                   >
                     <Icon />
                     <span className="nav-label">{item.label}</span>
+                    {showUpdateBadge ? (
+                      <span className="nav-badge" title="Update available">
+                        New
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}

@@ -12,6 +12,7 @@ import type {
   Settings,
   ThemeMode,
   ToastMessage,
+  UpdateStatus,
   ViewId,
 } from "./types";
 import { DestinationsView } from "./views/DestinationsView";
@@ -112,6 +113,7 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sseConnected, setSseConnected] = useState(false);
   const [liveItem, setLiveItem] = useState<LiveItemProgress | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   useEffect(() => {
@@ -215,6 +217,9 @@ export default function App() {
         const keptLocal = prev.jobs.filter((j) => !nextIds.has(j.id));
         return { ...data, jobs: [...keptLocal, ...mergedJobs] };
       });
+      if (data.update_status) {
+        setUpdateStatus(data.update_status);
+      }
       setLoadError(null);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Could not reach CamUP local service.");
@@ -308,6 +313,16 @@ export default function App() {
               ? "success"
               : "info";
         pushToast(level, "Insta360+ Cloud", msg.data.message);
+      } catch {
+        // Ignore malformed SSE frames.
+      }
+    });
+    source.addEventListener("update_status", (ev) => {
+      try {
+        const msg = JSON.parse((ev as MessageEvent).data);
+        if (msg && msg.data) {
+          setUpdateStatus(msg.data as UpdateStatus);
+        }
       } catch {
         // Ignore malformed SSE frames.
       }
@@ -413,6 +428,7 @@ export default function App() {
         sseConnected={sseConnected}
         deviceCount={appState?.devices.length || 0}
         destinationCount={appState?.destinations.length || 0}
+        updateAvailable={Boolean(updateStatus?.update_available)}
         customChrome={customChrome}
         windowMaximized={windowMaximized}
         onStartWindowDrag={handleStartWindowDrag}
@@ -483,6 +499,8 @@ export default function App() {
             <RulesSettingsView
               settings={appState.settings}
               autostart={appState.autostart}
+              updateStatus={updateStatus}
+              onUpdateStatusChange={setUpdateStatus}
               theme={theme}
               onToggleTheme={handleToggleTheme}
               material={material}

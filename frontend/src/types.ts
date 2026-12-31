@@ -98,6 +98,40 @@ export interface Settings {
     folder_contains?: string;
     camera_type: string;
   }>;
+  auto_check_updates: boolean;
+  last_update_check_at?: string | null;
+}
+
+export type UpdateState =
+  | "idle"
+  | "checking"
+  | "up_to_date"
+  | "available"
+  | "downloading"
+  | "verifying"
+  | "installing"
+  | "downloaded"
+  | "error";
+
+export interface UpdateStatus {
+  current_version: string;
+  status: UpdateState;
+  update_available: boolean;
+  latest_version: string | null;
+  release_url: string | null;
+  release_notes: string | null;
+  published_at: string | null;
+  asset_name: string | null;
+  asset_size: number;
+  bytes_done: number;
+  total_bytes: number;
+  percent: number;
+  sha256_verified: boolean;
+  downloaded_path: string | null;
+  install_mode: "self_replace_win" | "self_replace_mac" | "download_only";
+  auto_check_updates: boolean;
+  last_checked_at: string | null;
+  error: string | null;
 }
 
 export interface AutostartStatus {
@@ -124,6 +158,7 @@ export interface AppState {
   ledger_totals: LedgerTotals;
   rclone_available: boolean;
   instapi360_available: boolean;
+  update_status?: UpdateStatus;
 }
 
 export interface CloudStatus {

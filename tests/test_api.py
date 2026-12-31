@@ -171,11 +171,20 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(len(called), 1)
 
     def test_window_appearance_route_and_backdrop_map(self) -> None:
-        from backend.desktop import DWMSBT_MAP, apply_win32_backdrop
+        from backend.desktop import DWMSBT_MAP, MAC_VIBRANCY_MATERIAL_MAP, apply_win32_backdrop
 
         self.assertEqual(
             DWMSBT_MAP,
             {"solid": 1, "mica": 2, "acrylic": 3, "mica_alt": 4},
+        )
+        self.assertEqual(
+            MAC_VIBRANCY_MATERIAL_MAP,
+            {
+                "solid": None,
+                "mica": ("NSVisualEffectMaterialUnderWindowBackground", 21),
+                "acrylic": ("NSVisualEffectMaterialHUDWindow", 13),
+                "mica_alt": ("NSVisualEffectMaterialSidebar", 7),
+            },
         )
         self.assertFalse(apply_win32_backdrop(0, "dark", "mica"))
         self.assertFalse(apply_win32_backdrop(1234, "dark", "invalid"))

@@ -52,6 +52,7 @@ class SettingsUpdate(BaseModel):
     bandwidth_limit_mbps: int | None = Field(default=None, ge=0, le=10000)
     ignored_volumes: list[str] | None = None
     custom_camera_rules: list[dict[str, Any]] | None = None
+    auto_check_updates: bool | None = None
 
 
 class AutostartUpdate(BaseModel):
@@ -73,3 +74,7 @@ class WindowAppearanceUpdate(BaseModel):
 
 class WindowControlRequest(BaseModel):
     action: WindowControlAction
+
+
+class UpdateInstallRequest(BaseModel):
+    install: bool = True

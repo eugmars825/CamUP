@@ -25,6 +25,13 @@ DWMSBT_MAP: dict[str, int] = {
     "acrylic": 3,
     "mica_alt": 4,
 }
+# AppKit NSVisualEffectMaterial mappings for macOS behind-window vibrancy.
+MAC_VIBRANCY_MATERIAL_MAP: dict[str, tuple[str, int] | None] = {
+    "solid": None,
+    "mica": ("NSVisualEffectMaterialUnderWindowBackground", 21),
+    "acrylic": ("NSVisualEffectMaterialHUDWindow", 13),
+    "mica_alt": ("NSVisualEffectMaterialSidebar", 7),
+}
 
 GWLP_WNDPROC = -4
 GWL_STYLE = -16
@@ -541,6 +548,8 @@ class DesktopWindow:
                 "material": material,
             }
         if sys.platform == "darwin":
+            mat_spec = MAC_VIBRANCY_MATERIAL_MAP.get(material)
+            use_vibrancy = mat_spec is not None
             applied = False
             try:
                 import AppKit
@@ -558,6 +567,31 @@ class DesktopWindow:
                 )
                 full_size_mask = getattr(AppKit, "NSWindowStyleMaskFullSizeContentView", 1 << 15)
                 title_hidden = getattr(AppKit, "NSWindowTitleHidden", 1)
+                resize_mask = getattr(AppKit, "NSViewWidthSizable", 2) | getattr(AppKit, "NSViewHeightSizable", 16)
+                btn_ids = (
+                    AppKit.NSWindowCloseButton,
+                    AppKit.NSWindowMiniaturizeButton,
+                    AppKit.NSWindowZoomButton,
+                )
+
+                def _find_wk_webview(ns_win: object) -> object | None:
+                    cv = ns_win.contentView()
+                    if cv is not None and isinstance(cv, AppKit.NSVisualEffectView):
+                        for sub in cv.subviews():
+                            if hasattr(sub, "loadRequest_"):
+                                return sub
+                    elif cv is not None and hasattr(cv, "loadRequest_"):
+                        return cv
+                    if self._window is not None:
+                        try:
+                            from webview.platforms.cocoa import BrowserView
+
+                            bv = BrowserView.instances.get(self._window.uid)
+                            if bv is not None and getattr(bv, "webview", None) is not None:
+                                return bv.webview
+                        except Exception:
+                            pass
+                    return None
 
                 def _apply_mac_appearance() -> None:
                     app = AppKit.NSApplication.sharedApplication()
@@ -565,6 +599,7 @@ class DesktopWindow:
                     if appearance is not None:
                         app.setAppearance_(appearance)
                     bg_color = AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(*bg_rgb)
+                    clear_color = AppKit.NSColor.clearColor()
                     for ns_win in app.windows():
                         try:
                             if appearance is not None:
@@ -578,20 +613,84 @@ class DesktopWindow:
                                 ns_win.setTitlebarSeparatorStyle_(
                                     getattr(AppKit, "NSTitlebarSeparatorStyleNone", 0)
                                 )
-                            for btn_id in (
-                                AppKit.NSWindowCloseButton,
-                                AppKit.NSWindowMiniaturizeButton,
-                                AppKit.NSWindowZoomButton,
-                            ):
+                            for btn_id in btn_ids:
                                 btn = ns_win.standardWindowButton_(btn_id)
                                 if btn is not None:
                                     btn.setHidden_(False)
                             ns_win.setMovable_(True)
                             ns_win.setMovableByWindowBackground_(False)
-                            ns_win.setBackgroundColor_(bg_color)
-                            cv = ns_win.contentView()
-                            if cv is not None and hasattr(cv, "setUnderPageBackgroundColor_"):
-                                cv.setUnderPageBackgroundColor_(bg_color)
+
+                            wk = _find_wk_webview(ns_win)
+                            if wk is not None:
+                                cv = ns_win.contentView()
+                                if cv is not None and isinstance(cv, AppKit.NSVisualEffectView) and wk.superview() == cv:
+                                    vev = cv
+                                else:
+                                    vev_frame = cv.frame() if cv is not None else ns_win.contentLayoutRect()
+                                    vev = AppKit.NSVisualEffectView.alloc().initWithFrame_(vev_frame)
+                                    vev.setAutoresizingMask_(resize_mask)
+                                    vev.setWantsLayer_(True)
+                                    if wk.superview() is not None:
+                                        wk.removeFromSuperview()
+                                    ns_win.setContentView_(vev)
+                                    wk.setFrame_(vev.bounds())
+                                    wk.setAutoresizingMask_(resize_mask)
+                                    vev.addSubview_(wk)
+                                    ns_win.makeFirstResponder_(wk)
+
+                                for btn_id in btn_ids:
+                                    btn = ns_win.standardWindowButton_(btn_id)
+                                    if btn is not None:
+                                        btn.setHidden_(False)
+
+                                if use_vibrancy and mat_spec is not None:
+                                    mat_attr, mat_fallback = mat_spec
+                                    mac_mat = getattr(AppKit, mat_attr, mat_fallback)
+                                    ns_win.setOpaque_(False)
+                                    ns_win.setHasShadow_(True)
+                                    ns_win.setBackgroundColor_(clear_color)
+                                    vev.setMaterial_(mac_mat)
+                                    vev.setBlendingMode_(
+                                        getattr(AppKit, "NSVisualEffectBlendingModeBehindWindow", 0)
+                                    )
+                                    vev.setState_(getattr(AppKit, "NSVisualEffectStateActive", 1))
+                                    vev.setHidden_(False)
+                                    try:
+                                        wk.setValue_forKey_(False, "drawsBackground")
+                                    except Exception:
+                                        pass
+                                    try:
+                                        wk.setValue_forKey_(True, "drawsTransparentBackground")
+                                    except Exception:
+                                        pass
+                                    wk.setWantsLayer_(True)
+                                    wk_layer = wk.layer()
+                                    if wk_layer is not None:
+                                        wk_layer.setBackgroundColor_(clear_color.CGColor())
+                                    if hasattr(wk, "setUnderPageBackgroundColor_"):
+                                        wk.setUnderPageBackgroundColor_(clear_color)
+                                else:
+                                    ns_win.setOpaque_(True)
+                                    ns_win.setHasShadow_(True)
+                                    ns_win.setBackgroundColor_(bg_color)
+                                    vev.setState_(getattr(AppKit, "NSVisualEffectStateInactive", 2))
+                                    try:
+                                        wk.setValue_forKey_(True, "drawsBackground")
+                                    except Exception:
+                                        pass
+                                    try:
+                                        wk.setValue_forKey_(False, "drawsTransparentBackground")
+                                    except Exception:
+                                        pass
+                                    if hasattr(wk, "setUnderPageBackgroundColor_"):
+                                        wk.setUnderPageBackgroundColor_(bg_color)
+                            else:
+                                ns_win.setBackgroundColor_(bg_color)
+                                cv = ns_win.contentView()
+                                if cv is not None and hasattr(cv, "setUnderPageBackgroundColor_"):
+                                    cv.setUnderPageBackgroundColor_(bg_color)
+
+                            ns_win.invalidateShadow()
                         except Exception:
                             pass
                     self._install_mac_titlebar_drag_monitor(AppKit)
@@ -602,7 +701,7 @@ class DesktopWindow:
                 applied = False
             return {
                 "applied": applied,
-                "native_backdrop": False,
+                "native_backdrop": bool(applied and use_vibrancy),
                 "custom_chrome": False,
                 "maximized": False,
                 "platform": sys.platform,

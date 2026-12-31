@@ -15,6 +15,7 @@ import type {
   LedgerTotals,
   Settings,
   ThemeMode,
+  UpdateStatus,
 } from "./types";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -153,6 +154,16 @@ export const api = {
     request<{ autostart: AutostartStatus }>("/api/settings/autostart", {
       method: "POST",
       body: JSON.stringify({ enabled }),
+    }),
+
+  getUpdateStatus: () => request<UpdateStatus>("/api/updates/status"),
+
+  checkForUpdates: () => request<UpdateStatus>("/api/updates/check", { method: "POST" }),
+
+  installUpdate: (install: boolean) =>
+    request<UpdateStatus>("/api/updates/install", {
+      method: "POST",
+      body: JSON.stringify({ install }),
     }),
 
   setWindowAppearance: (payload: { theme: ThemeMode; material: GlassMaterial }) =>

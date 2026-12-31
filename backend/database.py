@@ -20,6 +20,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "bandwidth_limit_mbps": 0,
     "ignored_volumes": [],
     "custom_camera_rules": [],
+    "auto_check_updates": True,
+    "last_update_check_at": None,
 }
 
 

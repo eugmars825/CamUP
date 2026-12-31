@@ -106,12 +106,16 @@ def main() -> int:
 
     if args.mode == "tray":
         tray_ref: list[TrayController] = []
+        quit_ref: list = []
 
         def _notify(title: str, body: str) -> None:
             if tray_ref:
                 tray_ref[0].show_notification(title, body)
 
-        app = create_app(on_notify=_notify)
+        app = create_app(
+            on_notify=_notify,
+            on_request_quit=lambda: quit_ref[0]() if quit_ref else None,
+        )
         config = uvicorn.Config(app, host=args.host, port=args.port, log_level="warning", log_config=None)
         server = uvicorn.Server(config)
         server_thread = threading.Thread(target=server.run, daemon=True, name="camup-uvicorn")
@@ -124,6 +128,8 @@ def main() -> int:
         def _quit_tray() -> None:
             app.state.ctx.shutdown()
             server.should_exit = True
+
+        quit_ref.append(_quit_tray)
 
         tray = TrayController(
             url=url,
@@ -143,6 +149,7 @@ def main() -> int:
     from .desktop import DesktopWindow
 
     tray_ref: list[TrayController] = []
+    quit_ref: list = []
 
     def _notify_app(title: str, body: str) -> None:
         if tray_ref:
@@ -165,6 +172,7 @@ def main() -> int:
         on_pick_folder=desktop.pick_folder,
         on_apply_appearance=desktop.apply_appearance,
         on_window_control=desktop.control_window,
+        on_request_quit=lambda: quit_ref[0]() if quit_ref else None,
     )
     config = uvicorn.Config(app, host=args.host, port=args.port, log_level="warning", log_config=None)
     server = uvicorn.Server(config)
@@ -176,6 +184,8 @@ def main() -> int:
         app.state.ctx.shutdown()
         desktop.quit()
         server.should_exit = True
+
+    quit_ref.append(_quit_all)
 
     tray: TrayController | None = None
     tray_thread: threading.Thread | None = None
