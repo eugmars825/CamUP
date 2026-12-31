@@ -7,6 +7,7 @@ import json
 import os
 import platform
 import re
+import ssl
 import subprocess
 import sys
 import threading
@@ -251,7 +252,7 @@ case "$INSTALLER" in
   *.zip)
     mkdir -p "$TMP_DIR/unzipped"
     ditto -x -k "$INSTALLER" "$TMP_DIR/unzipped"
-    SRC_APP="$(find "$TMP_DIR/unzipped" -maxdepth 3 -type d -name 'CamUP.app' | head -n 1)"
+    SRC_APP="$(find "$TMP_DIR/unzipped" -maxdepth 3 -type d -name 'CamUP.app' | sed -n '1p')"
     ;;
 esac
 
@@ -278,9 +279,20 @@ class _ValidatingRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def _build_ssl_context() -> ssl.SSLContext:
+    """Build an SSLContext backed by certifi's CA bundle when available."""
+    try:
+        import certifi
+
+        return ssl.create_default_context(cafile=certifi.where())
+    except (ImportError, OSError, ssl.SSLError):
+        return ssl.create_default_context()
+
+
 def _open_validated_url(url: str, headers: dict[str, str], timeout: float = 20.0):
     validate_download_url(url)
-    opener = urllib.request.build_opener(_ValidatingRedirectHandler())
+    https_handler = urllib.request.HTTPSHandler(context=_build_ssl_context())
+    opener = urllib.request.build_opener(https_handler, _ValidatingRedirectHandler())
     req = urllib.request.Request(url, headers=headers)
     resp = opener.open(req, timeout=timeout)
     final_url = resp.geturl()

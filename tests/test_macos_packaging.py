@@ -10,6 +10,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
+import build_mac
 from build_mac import _audit_app_macho, _format_sha256sums, _patch_info_plist
 from scripts.package_macos_portable import (
     FAT_MAGIC_BE,
@@ -184,6 +185,10 @@ class MacOSPackagingTests(unittest.TestCase):
         for pattern, message in forbidden:
             self.assertIsNone(re.search(pattern, text), message)
         self.assertGreaterEqual(text.count("--build-number"), 2)
+
+    def test_macos_build_bundles_certifi(self) -> None:
+        self.assertIn("certifi", build_mac.COLLECT_ALL)
+        self.assertIn("certifi", build_mac.HIDDEN_IMPORTS)
 
 
 if __name__ == "__main__":

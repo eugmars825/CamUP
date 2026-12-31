@@ -6,9 +6,11 @@ import hashlib
 import io
 import json
 import os
+import ssl
 import tempfile
 import time
 import unittest
+import urllib.request
 import zipfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -17,6 +19,9 @@ from fastapi.testclient import TestClient
 
 from backend.api import create_app
 from backend.updater import (
+    _ValidatingRedirectHandler,
+    _build_ssl_context,
+    _open_validated_url,
     build_macos_updater_script,
     build_windows_updater_script,
     is_newer_version,
@@ -135,6 +140,49 @@ class UpdaterTests(unittest.TestCase):
         self.assertIn("ditto", mac_script)
         self.assertIn("xattr -cr", mac_script)
         self.assertIn("open -a", mac_script)
+        self.assertIn("sed -n '1p'", mac_script)
+        self.assertNotIn("| head", mac_script)
+
+    def test_build_ssl_context_loads_ca_certs(self) -> None:
+        import certifi
+
+        expected_ca = certifi.where()
+        with patch(
+            "backend.updater.ssl.create_default_context",
+            wraps=ssl.create_default_context,
+        ) as mock_ctx:
+            ctx = _build_ssl_context()
+            mock_ctx.assert_called_once_with(cafile=expected_ca)
+        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)
+        self.assertGreater(ctx.cert_store_stats().get("x509_ca", 0), 0)
+
+        captured: dict[str, object] = {}
+
+        class _DummyOpener:
+            def open(self, req, timeout=20.0):
+                captured["url"] = req.full_url
+                captured["timeout"] = timeout
+                return _FakeHttpResponse(b"{}", url=req.full_url)
+
+        def fake_build_opener(*handlers):
+            captured["handlers"] = handlers
+            return _DummyOpener()
+
+        with patch("backend.updater.urllib.request.build_opener", side_effect=fake_build_opener):
+            with _open_validated_url(
+                "https://api.github.com/repos/eugmars825/CamUP/releases/latest",
+                {},
+                timeout=5.0,
+            ) as resp:
+                self.assertEqual(resp.read(), b"{}")
+
+        handlers = captured["handlers"]
+        https_handlers = [h for h in handlers if isinstance(h, urllib.request.HTTPSHandler)]
+        redirect_handlers = [h for h in handlers if isinstance(h, _ValidatingRedirectHandler)]
+        self.assertEqual(len(https_handlers), 1)
+        self.assertEqual(len(redirect_handlers), 1)
+        self.assertIsNotNone(https_handlers[0]._context)
+        self.assertEqual(https_handlers[0]._context.verify_mode, ssl.CERT_REQUIRED)
 
     def test_update_api_routes_and_verified_download(self) -> None:
         payload_bytes = b"synthetic-camup-v0.5.0-payload"

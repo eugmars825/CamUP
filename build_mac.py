@@ -36,7 +36,7 @@ BIN_DIR = ROOT_DIR / "bin"
 ASSETS_DIR = ROOT_DIR / "build_assets"
 APP_BUNDLE = ROOT_DIR / "dist" / "CamUP.app"
 
-COLLECT_ALL = ["webview"]
+COLLECT_ALL = ["webview", "certifi"]
 
 HIDDEN_IMPORTS = [
     "uvicorn.logging",
@@ -63,6 +63,7 @@ HIDDEN_IMPORTS = [
     "PyObjCTools.AppHelper",
     "backend.desktop",
     "backend.preview_service",
+    "certifi",
 ]
 
 

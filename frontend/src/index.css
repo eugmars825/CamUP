@@ -434,6 +434,27 @@ html[data-native-glass="true"]:not([data-material="solid"]) {
   --glass-filter-strong: blur(20px) saturate(150%);
 }
 
+/* Smoked dark glass veil preserves contrast over bright Finder windows on macOS. */
+html[data-mac-titlebar="true"][data-native-glass="true"]:not([data-theme="light"]):not([data-material="solid"]) {
+  --text-secondary: #dcd5cc;
+  --text-muted: #c7bfb4;
+  --surface-sidebar: rgba(14, 13, 12, 0.22);
+  --surface-panel: rgba(14, 13, 12, 0.56);
+  --btn-bg: rgba(20, 19, 18, 0.44);
+  --btn-hover-bg: rgba(34, 32, 30, 0.62);
+  --btn-active-bg: rgba(16, 15, 14, 0.58);
+  --border-subtle: rgba(255, 255, 255, 0.13);
+  --border-control: rgba(255, 255, 255, 0.30);
+}
+
+html[data-mac-titlebar="true"][data-native-glass="true"]:not([data-theme="light"]):not([data-material="solid"]) .app-shell {
+  background: rgba(14, 13, 12, 0.48);
+}
+
+html[data-mac-titlebar="true"][data-native-glass="true"][data-theme="light"]:not([data-material="solid"]) .app-shell {
+  background: rgba(248, 245, 240, 0.36);
+}
+
 body {
   font-size: 0.875rem;
 }
