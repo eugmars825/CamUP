@@ -324,6 +324,290 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(_is_mac_titlebar_drag_point(400, 802, 920, 820))
         self.assertFalse(_is_mac_titlebar_drag_point(640, 802, 1240, 820, fullscreen=True))
 
+    def test_configure_mac_window_vibrancy_sibling_hierarchy_and_modes(self) -> None:
+        from types import SimpleNamespace
+
+        from backend.desktop import _configure_mac_window_vibrancy
+
+        class _FakeSize:
+            def __init__(self, width: float, height: float) -> None:
+                self.width = width
+                self.height = height
+
+        class _FakeOrigin:
+            def __init__(self, x: float, y: float) -> None:
+                self.x = x
+                self.y = y
+
+        class _FakeRect:
+            def __init__(self, x: float, y: float, w: float, h: float) -> None:
+                self.origin = _FakeOrigin(x, y)
+                self.size = _FakeSize(w, h)
+
+        call_log: list[str] = []
+
+        class _FakeNSView:
+            def __init__(self, frame: _FakeRect | None = None) -> None:
+                self._frame = frame or _FakeRect(0, 0, 1240, 820)
+                self._subviews: list[object] = []
+                self._superview: object | None = None
+                self.autoresizing_mask: int | None = None
+                self.translates_mask: bool | None = None
+                self.hidden = False
+                self.wants_layer_called = False
+                self.layer_called = False
+                self.needs_layout = False
+                self.layout_ran = False
+                self.needs_display = False
+
+            @classmethod
+            def alloc(cls):
+                return SimpleNamespace(initWithFrame_=lambda frame: cls(frame))
+
+            def frame(self) -> _FakeRect:
+                return self._frame
+
+            def bounds(self) -> _FakeRect:
+                return _FakeRect(0, 0, self._frame.size.width, self._frame.size.height)
+
+            def setFrame_(self, frame: _FakeRect) -> None:
+                self._frame = frame
+
+            def subviews(self) -> list[object]:
+                return list(self._subviews)
+
+            def superview(self) -> object | None:
+                return self._superview
+
+            def removeFromSuperview(self) -> None:
+                call_log.append(f"removeFromSuperview:{type(self).__name__}")
+                if self._superview is not None and hasattr(self._superview, "_subviews"):
+                    self._superview._subviews = [v for v in self._superview._subviews if v is not self]
+                self._superview = None
+
+            def addSubview_(self, view: object) -> None:
+                call_log.append(f"addSubview:{type(view).__name__}")
+                self._subviews.append(view)
+                view._superview = self
+
+            def addSubview_positioned_relativeTo_(self, view: object, positioned: int, relative_to: object) -> None:
+                call_log.append(f"addSubviewPositioned:{type(view).__name__}:{positioned}:{type(relative_to).__name__}")
+                if relative_to in self._subviews:
+                    idx = self._subviews.index(relative_to)
+                    insert_at = idx + 1 if positioned == 1 else idx
+                    self._subviews.insert(insert_at, view)
+                else:
+                    self._subviews.append(view)
+                view._superview = self
+
+            def setAutoresizingMask_(self, mask: int) -> None:
+                self.autoresizing_mask = mask
+
+            def setTranslatesAutoresizingMaskIntoConstraints_(self, val: bool) -> None:
+                self.translates_mask = val
+
+            def setHidden_(self, hidden: bool) -> None:
+                self.hidden = hidden
+
+            def setWantsLayer_(self, _val: bool) -> None:
+                self.wants_layer_called = True
+                raise AssertionError("setWantsLayer_ must not be called")
+
+            def layer(self) -> None:
+                self.layer_called = True
+                raise AssertionError("layer() must not be called")
+
+            def setNeedsLayout_(self, val: bool) -> None:
+                self.needs_layout = val
+
+            def layoutSubtreeIfNeeded(self) -> None:
+                self.layout_ran = True
+
+            def setNeedsDisplay_(self, val: bool) -> None:
+                self.needs_display = val
+
+        class _FakeNSVisualEffectView(_FakeNSView):
+            def __init__(self, frame: _FakeRect | None = None) -> None:
+                super().__init__(frame)
+                self.material: int | None = None
+                self.blending_mode: int | None = None
+                self.state: int | None = None
+
+            def setMaterial_(self, val: int) -> None:
+                self.material = val
+
+            def setBlendingMode_(self, val: int) -> None:
+                self.blending_mode = val
+
+            def setState_(self, val: int) -> None:
+                self.state = val
+
+        class _FakeWKWebView(_FakeNSView):
+            def __init__(self, frame: _FakeRect | None = None) -> None:
+                super().__init__(frame)
+                self.kv_values: dict[str, object] = {}
+                self.under_page_bg: object = None
+
+            def loadRequest_(self, _req: object) -> None:
+                return None
+
+            def setValue_forKey_(self, value: object, key: str) -> None:
+                self.kv_values[key] = value
+
+            def setUnderPageBackgroundColor_(self, color: object) -> None:
+                self.under_page_bg = color
+
+        class _FakeNSWindow:
+            def __init__(self, content_view: object | None = None, frame: _FakeRect | None = None) -> None:
+                self._content_view = content_view
+                self._frame = frame or _FakeRect(0, 0, 1240, 820)
+                self.opaque: bool | None = None
+                self.has_shadow: bool | None = None
+                self.bg_color: object = None
+                self.first_responder: object = None
+
+            def contentView(self) -> object | None:
+                return self._content_view
+
+            def setContentView_(self, view: object) -> None:
+                call_log.append(f"setContentView:{type(view).__name__}")
+                if self._content_view is not None:
+                    self._content_view._superview = None
+                self._content_view = view
+
+            def frame(self) -> _FakeRect:
+                return self._frame
+
+            def contentLayoutRect(self) -> _FakeRect:
+                return _FakeRect(0, 0, self._frame.size.width, self._frame.size.height)
+
+            def contentRectForFrameRect_(self, frame: _FakeRect) -> _FakeRect:
+                return _FakeRect(0, 0, frame.size.width, frame.size.height)
+
+            def makeFirstResponder_(self, view: object) -> None:
+                self.first_responder = view
+
+            def setOpaque_(self, val: bool) -> None:
+                self.opaque = val
+
+            def setHasShadow_(self, val: bool) -> None:
+                self.has_shadow = val
+
+            def setBackgroundColor_(self, color: object) -> None:
+                self.bg_color = color
+
+        fake_appkit = SimpleNamespace(
+            NSView=_FakeNSView,
+            NSVisualEffectView=_FakeNSVisualEffectView,
+            NSViewWidthSizable=2,
+            NSViewHeightSizable=16,
+            NSWindowAbove=1,
+            NSVisualEffectBlendingModeBehindWindow=0,
+            NSVisualEffectStateActive=1,
+            NSVisualEffectStateInactive=2,
+            NSVisualEffectMaterialUnderWindowBackground=21,
+            NSVisualEffectMaterialHUDWindow=13,
+            NSVisualEffectMaterialSidebar=7,
+            NSMakeRect=lambda x, y, w, h: _FakeRect(x, y, w, h),
+        )
+        bg = object()
+        clear = object()
+
+        # Case 1: wk not yet attached to any window, vibrant modes (acrylic, mica, mica_alt)
+        for mat, expected_mat in (("acrylic", 13), ("mica", 21), ("mica_alt", 7)):
+            call_log.clear()
+            win = _FakeNSWindow(content_view=_FakeNSView(_FakeRect(0, 0, 1240, 820)))
+            wk = _FakeWKWebView(_FakeRect(0, 0, 1240, 820))
+            root, vev, ok = _configure_mac_window_vibrancy(
+                win,
+                wk,
+                fake_appkit,
+                theme="dark",
+                material=mat,
+                bg_color=bg,
+                clear_color=clear,
+            )
+            self.assertTrue(ok)
+            self.assertIs(win.contentView(), root)
+            self.assertIs(type(root), _FakeNSView)
+            self.assertIsNot(type(root), _FakeNSVisualEffectView)
+            self.assertEqual(root.subviews(), [vev, wk])
+            self.assertIs(wk.superview(), root)
+            self.assertIs(vev.superview(), root)
+            self.assertIs(win.first_responder, wk)
+            self.assertIn("addSubviewPositioned:_FakeWKWebView:1:_FakeNSVisualEffectView", call_log)
+            self.assertFalse(wk.wants_layer_called)
+            self.assertFalse(wk.layer_called)
+            self.assertFalse(vev.wants_layer_called)
+            self.assertEqual(wk.kv_values, {"drawsBackground": False})
+            self.assertIs(wk.under_page_bg, clear)
+            self.assertFalse(win.opaque)
+            self.assertTrue(win.has_shadow)
+            self.assertIs(win.bg_color, clear)
+            self.assertFalse(vev.hidden)
+            self.assertEqual(vev.blending_mode, 0)
+            self.assertEqual(vev.state, 1)
+            self.assertEqual(vev.material, expected_mat)
+
+        # Case 2: wk already started as ns_win.contentView()
+        call_log.clear()
+        wk2 = _FakeWKWebView(_FakeRect(0, 0, 1240, 820))
+        win2 = _FakeNSWindow(content_view=wk2)
+        root2, vev2, ok2 = _configure_mac_window_vibrancy(
+            win2,
+            wk2,
+            fake_appkit,
+            theme="dark",
+            material="mica",
+            bg_color=bg,
+            clear_color=clear,
+        )
+        self.assertTrue(ok2)
+        self.assertEqual(call_log[0], "setContentView:_FakeNSView")
+        self.assertNotIn("removeFromSuperview:_FakeWKWebView", call_log)
+        self.assertEqual(root2.subviews(), [vev2, wk2])
+        self.assertEqual((wk2.bounds().size.width, wk2.bounds().size.height), (1240, 820))
+        self.assertEqual((vev2.bounds().size.width, vev2.bounds().size.height), (1240, 820))
+
+        # Case 3: mode switching mica -> acrylic -> solid -> mica_alt reuses root & vev
+        r_acr, v_acr, ok_acr = _configure_mac_window_vibrancy(
+            win2, wk2, fake_appkit, theme="dark", material="acrylic", bg_color=bg, clear_color=clear
+        )
+        self.assertTrue(ok_acr)
+        self.assertIs(r_acr, root2)
+        self.assertIs(v_acr, vev2)
+        self.assertEqual(len(root2.subviews()), 2)
+        self.assertEqual(vev2.material, 13)
+
+        r_sol, v_sol, ok_sol = _configure_mac_window_vibrancy(
+            win2, wk2, fake_appkit, theme="light", material="solid", bg_color=bg, clear_color=clear
+        )
+        self.assertTrue(ok_sol)
+        self.assertIs(r_sol, root2)
+        self.assertIs(v_sol, vev2)
+        self.assertEqual(len(root2.subviews()), 2)
+        self.assertTrue(vev2.hidden)
+        self.assertEqual(vev2.state, 2)
+        self.assertTrue(win2.opaque)
+        self.assertIs(win2.bg_color, bg)
+        self.assertEqual(wk2.kv_values, {"drawsBackground": True})
+        self.assertIs(wk2.under_page_bg, bg)
+
+        r_alt, v_alt, ok_alt = _configure_mac_window_vibrancy(
+            win2, wk2, fake_appkit, theme="dark", material="mica_alt", bg_color=bg, clear_color=clear
+        )
+        self.assertTrue(ok_alt)
+        self.assertIs(r_alt, root2)
+        self.assertIs(v_alt, vev2)
+        self.assertEqual(len(root2.subviews()), 2)
+        self.assertFalse(vev2.hidden)
+        self.assertEqual(vev2.material, 7)
+        self.assertEqual(vev2.state, 1)
+        self.assertFalse(win2.opaque)
+        self.assertIs(win2.bg_color, clear)
+        self.assertEqual(wk2.kv_values, {"drawsBackground": False})
+        self.assertIs(wk2.under_page_bg, clear)
+
     def test_security_guards_csv_sanitization_and_readonly_check(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

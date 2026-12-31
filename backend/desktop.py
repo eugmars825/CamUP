@@ -86,6 +86,134 @@ def _is_mac_titlebar_drag_point(
     return True
 
 
+def _rect_has_positive_size(rect: object) -> bool:
+    try:
+        return float(rect.size.width) > 0 and float(rect.size.height) > 0
+    except Exception:
+        return False
+
+
+def _configure_mac_window_vibrancy(
+    ns_win: object,
+    wk: object,
+    appkit: object,
+    *,
+    theme: str,
+    material: str,
+    bg_color: object,
+    clear_color: object,
+) -> tuple[object, object, bool]:
+    """Attach NSVisualEffectView as a sibling behind WKWebView without touching WKWebView's layer."""
+    _ = theme
+    mat_spec = MAC_VIBRANCY_MATERIAL_MAP.get(material)
+    use_vibrancy = mat_spec is not None
+    resize_mask = getattr(appkit, "NSViewWidthSizable", 2) | getattr(appkit, "NSViewHeightSizable", 16)
+    ns_window_above = getattr(appkit, "NSWindowAbove", 1)
+
+    cv = ns_win.contentView()
+    root = None
+    vev = None
+    if cv is not None and cv is not wk and not isinstance(cv, appkit.NSVisualEffectView):
+        subs = list(cv.subviews())
+        found_vev = next((sub for sub in subs if isinstance(sub, appkit.NSVisualEffectView)), None)
+        found_wk = any(sub is wk for sub in subs)
+        if found_vev is not None and found_wk:
+            root = cv
+            vev = found_vev
+
+    if root is None or vev is None:
+        root_frame = cv.frame() if cv is not None else ns_win.contentLayoutRect()
+        if not _rect_has_positive_size(root_frame):
+            if hasattr(ns_win, "contentRectForFrameRect_"):
+                root_frame = ns_win.contentRectForFrameRect_(ns_win.frame())
+            else:
+                root_frame = ns_win.frame()
+        root = appkit.NSView.alloc().initWithFrame_(root_frame)
+        root.setAutoresizingMask_(resize_mask)
+        if hasattr(root, "setTranslatesAutoresizingMaskIntoConstraints_"):
+            root.setTranslatesAutoresizingMaskIntoConstraints_(True)
+
+        # Swap contentView before detaching wk so AppKit keeps wk intact while replacing NSThemeFrame's child.
+        ns_win.setContentView_(root)
+        if wk.superview() is not None and wk.superview() != root:
+            wk.removeFromSuperview()
+
+        bounds = root.bounds()
+        if not _rect_has_positive_size(bounds):
+            bounds = appkit.NSMakeRect(0.0, 0.0, float(root_frame.size.width), float(root_frame.size.height))
+
+        vev = appkit.NSVisualEffectView.alloc().initWithFrame_(bounds)
+        vev.setAutoresizingMask_(resize_mask)
+        if hasattr(vev, "setTranslatesAutoresizingMaskIntoConstraints_"):
+            vev.setTranslatesAutoresizingMaskIntoConstraints_(True)
+        root.addSubview_(vev)
+
+        if hasattr(wk, "setTranslatesAutoresizingMaskIntoConstraints_"):
+            wk.setTranslatesAutoresizingMaskIntoConstraints_(True)
+        wk.setFrame_(bounds)
+        wk.setAutoresizingMask_(resize_mask)
+        if hasattr(wk, "setHidden_"):
+            wk.setHidden_(False)
+        root.addSubview_positioned_relativeTo_(wk, ns_window_above, vev)
+        ns_win.makeFirstResponder_(wk)
+    else:
+        bounds = root.bounds()
+        if _rect_has_positive_size(bounds):
+            vev.setFrame_(bounds)
+            wk.setFrame_(bounds)
+        if hasattr(wk, "setHidden_"):
+            wk.setHidden_(False)
+
+    draws_bg_ok = False
+    if use_vibrancy and mat_spec is not None:
+        mat_attr, mat_fallback = mat_spec
+        mac_mat = getattr(appkit, mat_attr, mat_fallback)
+        ns_win.setOpaque_(False)
+        ns_win.setHasShadow_(True)
+        ns_win.setBackgroundColor_(clear_color)
+        vev.setMaterial_(mac_mat)
+        vev.setBlendingMode_(getattr(appkit, "NSVisualEffectBlendingModeBehindWindow", 0))
+        vev.setState_(getattr(appkit, "NSVisualEffectStateActive", 1))
+        vev.setHidden_(False)
+        try:
+            wk.setValue_forKey_(False, "drawsBackground")
+            draws_bg_ok = True
+        except Exception:
+            try:
+                wk.setValue_forKey_(True, "drawsTransparentBackground")
+                draws_bg_ok = True
+            except Exception:
+                draws_bg_ok = False
+        if hasattr(wk, "setUnderPageBackgroundColor_"):
+            wk.setUnderPageBackgroundColor_(clear_color)
+    else:
+        ns_win.setOpaque_(True)
+        ns_win.setHasShadow_(True)
+        ns_win.setBackgroundColor_(bg_color)
+        vev.setState_(getattr(appkit, "NSVisualEffectStateInactive", 2))
+        vev.setHidden_(True)
+        try:
+            wk.setValue_forKey_(True, "drawsBackground")
+            draws_bg_ok = True
+        except Exception:
+            try:
+                wk.setValue_forKey_(False, "drawsTransparentBackground")
+                draws_bg_ok = True
+            except Exception:
+                draws_bg_ok = False
+        if hasattr(wk, "setUnderPageBackgroundColor_"):
+            wk.setUnderPageBackgroundColor_(bg_color)
+
+    if hasattr(root, "setNeedsLayout_"):
+        root.setNeedsLayout_(True)
+    if hasattr(root, "layoutSubtreeIfNeeded"):
+        root.layoutSubtreeIfNeeded()
+    if hasattr(wk, "setNeedsDisplay_"):
+        wk.setNeedsDisplay_(True)
+
+    return root, vev, draws_bg_ok
+
+
 class _DwmMargins(ctypes.Structure):
     _fields_ = [
         ("cxLeftWidth", ctypes.c_int),
@@ -215,6 +343,8 @@ class DesktopWindow:
         self._wndproc_cb = None
         self._old_wndproc = None
         self._mac_drag_monitor = None
+        self._mac_root_view = None
+        self._mac_vev = None
 
     def _install_mac_titlebar_drag_monitor(self, appkit: object) -> None:
         if self._mac_drag_monitor is not None:
@@ -567,7 +697,6 @@ class DesktopWindow:
                 )
                 full_size_mask = getattr(AppKit, "NSWindowStyleMaskFullSizeContentView", 1 << 15)
                 title_hidden = getattr(AppKit, "NSWindowTitleHidden", 1)
-                resize_mask = getattr(AppKit, "NSViewWidthSizable", 2) | getattr(AppKit, "NSViewHeightSizable", 16)
                 btn_ids = (
                     AppKit.NSWindowCloseButton,
                     AppKit.NSWindowMiniaturizeButton,
@@ -576,12 +705,12 @@ class DesktopWindow:
 
                 def _find_wk_webview(ns_win: object) -> object | None:
                     cv = ns_win.contentView()
-                    if cv is not None and isinstance(cv, AppKit.NSVisualEffectView):
+                    if cv is not None and hasattr(cv, "loadRequest_"):
+                        return cv
+                    if cv is not None and hasattr(cv, "subviews"):
                         for sub in cv.subviews():
                             if hasattr(sub, "loadRequest_"):
                                 return sub
-                    elif cv is not None and hasattr(cv, "loadRequest_"):
-                        return cv
                     if self._window is not None:
                         try:
                             from webview.platforms.cocoa import BrowserView
@@ -589,8 +718,8 @@ class DesktopWindow:
                             bv = BrowserView.instances.get(self._window.uid)
                             if bv is not None and getattr(bv, "webview", None) is not None:
                                 return bv.webview
-                        except Exception:
-                            pass
+                        except Exception as exc:
+                            print(f"[CamUP macOS] BrowserView lookup failed: {exc}", file=sys.stderr, flush=True)
                     return None
 
                 def _apply_mac_appearance() -> None:
@@ -622,68 +751,36 @@ class DesktopWindow:
 
                             wk = _find_wk_webview(ns_win)
                             if wk is not None:
-                                cv = ns_win.contentView()
-                                if cv is not None and isinstance(cv, AppKit.NSVisualEffectView) and wk.superview() == cv:
-                                    vev = cv
-                                else:
-                                    vev_frame = cv.frame() if cv is not None else ns_win.contentLayoutRect()
-                                    vev = AppKit.NSVisualEffectView.alloc().initWithFrame_(vev_frame)
-                                    vev.setAutoresizingMask_(resize_mask)
-                                    vev.setWantsLayer_(True)
-                                    if wk.superview() is not None:
-                                        wk.removeFromSuperview()
-                                    ns_win.setContentView_(vev)
-                                    wk.setFrame_(vev.bounds())
-                                    wk.setAutoresizingMask_(resize_mask)
-                                    vev.addSubview_(wk)
-                                    ns_win.makeFirstResponder_(wk)
+                                was_init = self._mac_root_view is None
+                                root, vev, draws_bg_ok = _configure_mac_window_vibrancy(
+                                    ns_win,
+                                    wk,
+                                    AppKit,
+                                    theme=theme,
+                                    material=material,
+                                    bg_color=bg_color,
+                                    clear_color=clear_color,
+                                )
+                                self._mac_root_view = root
+                                self._mac_vev = vev
 
                                 for btn_id in btn_ids:
                                     btn = ns_win.standardWindowButton_(btn_id)
                                     if btn is not None:
                                         btn.setHidden_(False)
 
-                                if use_vibrancy and mat_spec is not None:
-                                    mat_attr, mat_fallback = mat_spec
-                                    mac_mat = getattr(AppKit, mat_attr, mat_fallback)
-                                    ns_win.setOpaque_(False)
-                                    ns_win.setHasShadow_(True)
-                                    ns_win.setBackgroundColor_(clear_color)
-                                    vev.setMaterial_(mac_mat)
-                                    vev.setBlendingMode_(
-                                        getattr(AppKit, "NSVisualEffectBlendingModeBehindWindow", 0)
+                                if was_init:
+                                    rf = root.frame()
+                                    wf = wk.frame()
+                                    sub_count = len(list(root.subviews()))
+                                    print(
+                                        f"[CamUP macOS] vibrancy configured theme={theme} material={material} "
+                                        f"vibrancy={use_vibrancy} draws_bg_ok={draws_bg_ok} "
+                                        f"root={rf.size.width:.0f}x{rf.size.height:.0f} "
+                                        f"wk={wf.size.width:.0f}x{wf.size.height:.0f} subviews={sub_count}",
+                                        file=sys.stderr,
+                                        flush=True,
                                     )
-                                    vev.setState_(getattr(AppKit, "NSVisualEffectStateActive", 1))
-                                    vev.setHidden_(False)
-                                    try:
-                                        wk.setValue_forKey_(False, "drawsBackground")
-                                    except Exception:
-                                        pass
-                                    try:
-                                        wk.setValue_forKey_(True, "drawsTransparentBackground")
-                                    except Exception:
-                                        pass
-                                    wk.setWantsLayer_(True)
-                                    wk_layer = wk.layer()
-                                    if wk_layer is not None:
-                                        wk_layer.setBackgroundColor_(clear_color.CGColor())
-                                    if hasattr(wk, "setUnderPageBackgroundColor_"):
-                                        wk.setUnderPageBackgroundColor_(clear_color)
-                                else:
-                                    ns_win.setOpaque_(True)
-                                    ns_win.setHasShadow_(True)
-                                    ns_win.setBackgroundColor_(bg_color)
-                                    vev.setState_(getattr(AppKit, "NSVisualEffectStateInactive", 2))
-                                    try:
-                                        wk.setValue_forKey_(True, "drawsBackground")
-                                    except Exception:
-                                        pass
-                                    try:
-                                        wk.setValue_forKey_(False, "drawsTransparentBackground")
-                                    except Exception:
-                                        pass
-                                    if hasattr(wk, "setUnderPageBackgroundColor_"):
-                                        wk.setUnderPageBackgroundColor_(bg_color)
                             else:
                                 ns_win.setBackgroundColor_(bg_color)
                                 cv = ns_win.contentView()
@@ -691,13 +788,22 @@ class DesktopWindow:
                                     cv.setUnderPageBackgroundColor_(bg_color)
 
                             ns_win.invalidateShadow()
-                        except Exception:
-                            pass
+                        except Exception as exc:
+                            print(
+                                f"[CamUP macOS] vibrancy apply failed theme={theme} material={material}: {exc}",
+                                file=sys.stderr,
+                                flush=True,
+                            )
                     self._install_mac_titlebar_drag_monitor(AppKit)
 
                 AppHelper.callAfter(_apply_mac_appearance)
                 applied = True
-            except Exception:
+            except Exception as exc:
+                print(
+                    f"[CamUP macOS] AppKit appearance hook failed theme={theme} material={material}: {exc}",
+                    file=sys.stderr,
+                    flush=True,
+                )
                 applied = False
             return {
                 "applied": applied,
