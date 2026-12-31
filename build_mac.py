@@ -123,13 +123,18 @@ def _smoke_test_bundle(exe_path: Path) -> None:
                     proc.wait(timeout=5)
 
 
-def _patch_info_plist(app_bundle: Path, version_tag: str) -> dict[str, object]:
+def _patch_info_plist(
+    app_bundle: Path,
+    version_tag: str,
+    build_number: str | None = None,
+) -> dict[str, object]:
     plist_path = app_bundle / "Contents" / "Info.plist"
     with plist_path.open("rb") as fh:
         data = plistlib.load(fh)
     short_ver = version_tag.lstrip("v").strip() or "0.0.0"
+    bundle_ver = (build_number or "").strip() or short_ver
     data["CFBundleShortVersionString"] = short_ver
-    data["CFBundleVersion"] = short_ver
+    data["CFBundleVersion"] = bundle_ver
     data["CFBundleDisplayName"] = "CamUP"
     data["CFBundleName"] = "CamUP"
     data["LSMinimumSystemVersion"] = "12.0"
@@ -319,6 +324,7 @@ def _audit_zip(zip_path: Path, root_name: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build macOS CamUP.app bundle and release zip.")
     parser.add_argument("--version", default="v0.4.0")
+    parser.add_argument("--build-number", default=os.environ.get("CAMUP_BUILD_NUMBER", ""))
     parser.add_argument("--arch", default=_normalize_arch(platform.machine()))
     parser.add_argument("--out-dir", default=str(ROOT_DIR / "dist" / "release"))
     parser.add_argument("--skip-smoke-test", action="store_true")
@@ -387,7 +393,7 @@ def main() -> int:
         if helper_sign.returncode != 0:
             raise RuntimeError(f"codesign failed for {binary} with exit code {helper_sign.returncode}")
 
-    _patch_info_plist(APP_BUNDLE, tag)
+    _patch_info_plist(APP_BUNDLE, tag, build_number=args.build_number or None)
 
     # Ad-hoc sign the full .app bundle so macOS accepts the modified Resources/bin executables.
     sign = subprocess.run(

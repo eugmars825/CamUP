@@ -762,11 +762,13 @@ def create_app(
                 inside_dist = True
             except ValueError:
                 inside_dist = False
-            if full_path and inside_dist and candidate.is_file():
-                return FileResponse(str(candidate))
             index_file = FRONTEND_DIST / "index.html"
+            if full_path and inside_dist and candidate.is_file():
+                if index_file.is_file() and candidate == index_file.resolve():
+                    return FileResponse(str(candidate), headers={"Cache-Control": "no-store"})
+                return FileResponse(str(candidate))
             if index_file.is_file():
-                return FileResponse(str(index_file))
+                return FileResponse(str(index_file), headers={"Cache-Control": "no-store"})
             return JSONResponse(status_code=503, content={"detail": "Frontend build missing. Run npm.cmd run build in frontend/."})
     else:
         @app.get("/")

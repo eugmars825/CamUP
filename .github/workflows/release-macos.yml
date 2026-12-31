@@ -136,10 +136,12 @@ jobs:
 
       - name: Build, sign, smoke-test, and package CamUP.app
         run: |
+          BUILD_NUM="$((1000 + ${{ github.run_number }}))"
+          echo "Using CFBundleVersion build number: ${BUILD_NUM}"
           if [ "${{ matrix.cross_build }}" = "true" ]; then
-            python -B build_mac.py --version "${{ steps.meta.outputs.tag }}" --arch "${{ matrix.arch }}" --out-dir release_out --skip-smoke-test
+            python -B build_mac.py --version "${{ steps.meta.outputs.tag }}" --build-number "${BUILD_NUM}" --arch "${{ matrix.arch }}" --out-dir release_out --skip-smoke-test
           else
-            python -B build_mac.py --version "${{ steps.meta.outputs.tag }}" --arch "${{ matrix.arch }}" --out-dir release_out
+            python -B build_mac.py --version "${{ steps.meta.outputs.tag }}" --build-number "${BUILD_NUM}" --arch "${{ matrix.arch }}" --out-dir release_out
           fi
 
       - name: Upload macOS release assets

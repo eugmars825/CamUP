@@ -1025,6 +1025,29 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(len(arrivals), 2)
             self.assertEqual(arrivals[1].volume_serial, "UUID-2222")
 
+    def test_spa_index_disables_http_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            fake_dist = tmp_path / "dist"
+            fake_dist.mkdir(parents=True)
+            (fake_dist / "index.html").write_text("<html><body>CamUP</body></html>", encoding="utf-8")
+            env = {
+                "CAMUP_DATA_DIR": str(tmp_path / "data"),
+                "CAMUP_DISABLE_USB_WATCHER": "1",
+            }
+            with patch.dict(os.environ, env, clear=False), patch("backend.api.FRONTEND_DIST", fake_dist):
+                app = create_app()
+                client = TestClient(app)
+                res = client.get("/")
+                self.assertEqual(res.status_code, 200)
+                self.assertEqual(res.headers.get("cache-control"), "no-store")
+                fallback = client.get("/settings")
+                self.assertEqual(fallback.status_code, 200)
+                self.assertEqual(fallback.headers.get("cache-control"), "no-store")
+                direct = client.get("/index.html")
+                self.assertEqual(direct.status_code, 200)
+                self.assertEqual(direct.headers.get("cache-control"), "no-store")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -117,6 +117,14 @@ class MacOSPackagingTests(unittest.TestCase):
             self.assertEqual(reloaded["CFBundleVersion"], "0.3.0")
             self.assertIs(reloaded["NSHighResolutionCapable"], True)
 
+            bumped = _patch_info_plist(app_bundle, "v0.4.0", build_number="1020")
+            self.assertEqual(bumped["CFBundleShortVersionString"], "0.4.0")
+            self.assertEqual(bumped["CFBundleVersion"], "1020")
+            with plist_path.open("rb") as fh:
+                reloaded_bumped = plistlib.load(fh)
+            self.assertEqual(reloaded_bumped["CFBundleShortVersionString"], "0.4.0")
+            self.assertEqual(reloaded_bumped["CFBundleVersion"], "1020")
+
         sums = _format_sha256sums([
             ("a" * 64, "CamUP-v0.3.0-macos-x86_64.dmg"),
             ("b" * 64, "CamUP-v0.3.0-macos-x86_64.zip"),
@@ -175,6 +183,7 @@ class MacOSPackagingTests(unittest.TestCase):
         )
         for pattern, message in forbidden:
             self.assertIsNone(re.search(pattern, text), message)
+        self.assertGreaterEqual(text.count("--build-number"), 2)
 
 
 if __name__ == "__main__":
