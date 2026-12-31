@@ -9,6 +9,10 @@
   </p>
 </div>
 
+<p align="center">
+  <img src="docs/social-preview.png" alt="CamUP v0.4.0 desktop backup console" width="880" />
+</p>
+
 CamUP is a local Windows and macOS desktop application for automatic USB media backup from Insta360, GoPro, DJI (Action, Pocket, Drone, Mic), Sony Alpha (`M4ROOT`), Canon EOS, Nikon, Fujifilm, Panasonic Lumix (`AVCHD`), OM System, Ricoh, Leica, Blackmagic, and generic DCIM cameras to Google Drive, other rclone clouds (OneDrive, Dropbox, S3/R2, Backblaze B2, SFTP, WebDAV), and local or NAS folders. It also supports browsing and backing up Insta360+ Cloud libraries through local staging.
 
 ## Screenshots
@@ -34,7 +38,7 @@ CamUP is a local Windows and macOS desktop application for automatic USB media b
 <p align="center">
   <img src="docs/screenshots/04-rules-daylight.png" alt="CamUP Rules and System in Daylight Mode" width="880" />
   <br />
-  <sub><strong>Rules &amp; System (Daylight Mode)</strong>: Appearance controls (Darkroom/Daylight and glass backdrop material), folder templates with live path preview, proxy and RAW sidecar toggles, transfer concurrency, custom camera rules, and tray startup.</sub>
+  <sub><strong>Rules &amp; System (Daylight Mode)</strong>: Appearance controls (Darkroom/Daylight and glass backdrop material), folder templates, custom camera rules, Software Updates (auto-scan and one-click SHA-256 verified install), and tray startup.</sub>
 </p>
 
 ## Key Features
@@ -47,14 +51,16 @@ CamUP is a local Windows and macOS desktop application for automatic USB media b
 - Multi-destination fan-out with configurable concurrency (`rclone_transfers`), bandwidth limiting, and live progress/failure reporting over SSE.
 - On-demand media browsing and preview modal for both USB camera cards and Insta360+ Cloud items (Pillow thumbnails for images, ffmpeg frame/video previews for clips).
 - Native desktop window powered by `pywebview` (Microsoft Edge WebView2 on Windows with tray minimization, native WKWebView on macOS) with optional quiet startup (Windows Startup key or macOS LaunchAgent).
-- Windows 11 native DWM glass backdrop switcher (`Mica`, `Mica Alt`, `Acrylic`, and `Solid`) with borderless custom window chrome, squircle brand header, glass active navigation pills, and unified glass buttons and inputs, plus macOS full-bleed transparent AppKit titlebar with native traffic lights, top-bar window drag, and double-click zoom.
+- Windows 11 native DWM glass backdrop switcher (`Mica`, `Mica Alt`, `Acrylic`, and `Solid`) with borderless custom window chrome, rounded corners, and automatic fallback to an intact sibling Edge WebView2 runtime if a broken Windows auto-update drops `msedgewebview2.exe`.
+- macOS native behind-window frosted glass (`NSVisualEffectView` for `Acrylic`, `Mica`, `Mica Alt`, and `Solid`) with smoked dark and frosted light contrast veils, full-bleed transparent AppKit titlebar, native traffic lights, top-bar window drag, and double-click zoom.
+- In-app Software Updates in `Rules & System` with toggleable startup auto-scan, sidebar `New` badge, manual `Scan for Updates`, SHA-256 verification against `SHA256SUMS-*.txt` (using bundled `certifi` CA roots on Windows and macOS), and one-click `Download & Install` self-replacement that preserves local `data/`.
 - Local API hardening (Host header validation, Origin/Sec-Fetch-Site checks on mutating routes, CSV formula neutralization, and strict media path traversal guards).
 
 ## Prerequisites
 
 - Python 3.11+
 - Node.js 20+ (to build the React/Vite frontend)
-- Windows 10/11 with Microsoft Edge WebView2 Runtime, or macOS 13+ (Apple Silicon `arm64` / Intel `x86_64`)
+- Windows 10/11 with Microsoft Edge WebView2 Runtime, or macOS 12+ (Apple Silicon `arm64` / Intel `x86_64`)
 - External binaries placed under `bin/` (excluded from git; bundled automatically in GitHub Release archives):
   - `bin/rclone.exe` (Windows) or `bin/rclone` (macOS; also discovered on `PATH` / Homebrew)
   - `bin/instapi360.exe` (Windows) or `bin/instapi360` (macOS; optional, required for Insta360+ Cloud)

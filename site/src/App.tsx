@@ -46,8 +46,8 @@ const SHOTS = [
     id: "dock",
     label: "Live Dock",
     src: "./media/01-live-dock-dark.png",
-    alt: "CamUP Live Dock in Darkroom Acrylic Mode showing live USB camera detection for Insta360 X4 and DJI Osmo Action 5 Pro",
-    caption: "Live Dock (Darkroom Acrylic): detects plugged-in Insta360 and DJI Action volumes automatically.",
+    alt: "CamUP Live Dock in Darkroom Acrylic Mode showing live USB camera detection for Insta360, GoPro, DJI, Sony M4ROOT, and DCIM cameras",
+    caption: "Live Dock (Darkroom Acrylic): detects universal camera volumes (Insta360, GoPro, DJI, Sony M4ROOT, and DCIM) automatically.",
   },
   {
     id: "dest",
@@ -67,8 +67,8 @@ const SHOTS = [
     id: "rules",
     label: "Rules (Daylight)",
     src: "./media/04-rules-daylight.png",
-    alt: "CamUP Rules and System in Daylight Acrylic Mode showing folder organization templates and appearance controls",
-    caption: "Rules & System (Daylight Acrylic): folder templates, proxy/RAW toggles, concurrency, and glass controls.",
+    alt: "CamUP Rules and System in Daylight Acrylic Mode showing Appearance, Software Updates, and tray startup controls",
+    caption: "Rules & System (Daylight Acrylic): Appearance, Software Updates (auto-scan and one-click verified install), and tray startup.",
   },
 ];
 
@@ -88,8 +88,9 @@ const MARQUEE_ROW_2: Array<{ text: string; glyph: "sun" | "aperture" | "asterisk
   { text: "EXIF & MP4 Dates", glyph: "aperture" },
   { text: ".CR3 / .NEF / .RAF", glyph: "asterisk" },
   { text: "SQLite SHA-256", glyph: "rings" },
-  { text: "Windows 11 Acrylic", glyph: "sun" },
-  { text: "macOS Native DMG", glyph: "aperture" },
+  { text: "One-Click Updates", glyph: "sun" },
+  { text: "macOS Frosted Glass", glyph: "aperture" },
+  { text: "Windows 11 DWM", glyph: "asterisk" },
 ];
 
 const CAMERAS = [
@@ -180,13 +181,18 @@ const CAPABILITY_ROWS = [
   },
   {
     code: "05",
-    name: "Windows 11 DWM & macOS DMG",
-    detail: "Native Acrylic/Mica glass on Windows plus full-bleed transparent titlebar DMGs on macOS.",
+    name: "Windows 11 DWM & macOS Glass",
+    detail: "Native Acrylic/Mica DWM glass on Windows (with WebView2 fallback) and frosted NSVisualEffectView glass DMGs on macOS.",
   },
   {
     code: "06",
     name: "Custom rules & safeguards",
     detail: "Map any card label or folder in Settings, with speed caps and upload-limit stops.",
+  },
+  {
+    code: "07",
+    name: "One-click verified updates",
+    detail: "Checks GitHub Releases on startup or on demand, verifies SHA-256 checksums with bundled certifi roots, and self-replaces while keeping data/ intact.",
   },
 ];
 
@@ -212,8 +218,12 @@ const FAQ_ITEMS = [
     a: "Every copied file is recorded in a local SQLite WAL ledger with its SHA-256 hash, size, and destination. Re-plugging the same card skips verified clips automatically.",
   },
   {
-    q: "Is CamUP free and open source?",
-    a: "Yes. Source code and prebuilt v0.4.0 releases are published on GitHub under the MITNC-1.0 license (MIT-style terms excluding Anthropic, PBC) with zero telemetry or account wall.",
+    q: "How do in-app software updates work?",
+    a: "CamUP checks GitHub Releases on startup or on demand in Rules & System, verifies downloads against SHA256SUMS using bundled certifi CA roots, and replaces the app bundle in place without touching your data folder.",
+  },
+  {
+    q: "Is CamUP free and source-available?",
+    a: "Yes. Source code and prebuilt v0.4.0 releases are published on GitHub under the MITNC-1.0 license (source-available, excluding Anthropic, PBC) with zero telemetry or account wall.",
   },
 ];
 
@@ -633,7 +643,7 @@ export function App() {
                 It happens like this: you plug in, CamUP backs up. Local Windows and macOS desktop backup for Insta360, GoPro, DJI, Sony, Canon, Nikon, Fujifilm, and DCIM/M4ROOT cameras. Without touching originals.
               </p>
               <div className="manifesto-meta">
-                <p className="manifesto-tag">(v0.4.0 | Windows 11 Acrylic &amp; macOS DMG)</p>
+                <p className="manifesto-tag">(v0.4.0 | Win11 DWM, macOS Glass &amp; One-Click Updates)</p>
                 <div className="manifesto-cta-row">
                   <a className="btn-sun-pill" href="#downloads">
                     <span>Download v0.4.0</span>
@@ -909,7 +919,7 @@ export function App() {
                   <span className="detail-idx tabular-nums">02</span>
                   <div>
                     <h3 className="detail-title">Real Acrylic, Mica &amp; Solid</h3>
-                    <p className="detail-desc">Native DWM backdrop switcher with custom chrome.</p>
+                    <p className="detail-desc">Native DWM glass on Windows and frosted NSVisualEffectView glass on macOS.</p>
                   </div>
                 </div>
               </article>
@@ -996,7 +1006,7 @@ export function App() {
                   onClick={() => toggleIndexGroup("capabilities")}
                 >
                   <span className="index-cat-name">Capabilities &amp; Footprint</span>
-                  <span className="index-cat-count tabular-nums">06 Specs</span>
+                  <span className="index-cat-count tabular-nums">07 Specs</span>
                   <span className={`index-cat-arrow${openIndexGroup === "capabilities" ? " is-open" : ""}`} aria-hidden="true">
                     <ArrowUpIcon size={16} />
                   </span>
@@ -1029,7 +1039,7 @@ export function App() {
                   onClick={() => toggleIndexGroup("faq")}
                 >
                   <span className="index-cat-name">Questions</span>
-                  <span className="index-cat-count tabular-nums">06 Answers</span>
+                  <span className="index-cat-count tabular-nums">07 Answers</span>
                   <span className={`index-cat-arrow${openIndexGroup === "faq" ? " is-open" : ""}`} aria-hidden="true">
                     <ArrowUpIcon size={16} />
                   </span>
@@ -1119,7 +1129,7 @@ export function App() {
               </div>
               <pre className="footer-code"><code>{activeRelease.cmd}</code></pre>
               <div className="footer-setup-actions">
-                <span className="footer-note">Win 10/11 WebView2 &amp; macOS 13+</span>
+                <span className="footer-note">Win 10/11 WebView2 &amp; macOS 12+</span>
                 <button
                   type="button"
                   className="footer-copy-btn"
