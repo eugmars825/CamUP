@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import re
 import sys
 import threading
 from pathlib import Path
@@ -13,6 +14,79 @@ from .config import get_data_dir
 from .tray import ensure_tray_icon
 
 WINDOW_TITLE = "CamUP"
+
+_WEBVIEW2_CLIENT_GUID = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+_VERSION_DIR_RE = re.compile(r"^\d+(?:\.\d+)*$")
+
+
+def _parse_version_tuple(raw: str) -> tuple[int, ...]:
+    parts = [int(p) for p in raw.strip().split(".") if p.isdigit()]
+    return tuple(parts)
+
+
+def _read_registered_webview2_version() -> str | None:
+    try:
+        import winreg
+    except ImportError:
+        return None
+    locations = (
+        (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{_WEBVIEW2_CLIENT_GUID}"),
+        (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\Microsoft\EdgeUpdate\Clients\{_WEBVIEW2_CLIENT_GUID}"),
+        (winreg.HKEY_CURRENT_USER, rf"SOFTWARE\Microsoft\EdgeUpdate\Clients\{_WEBVIEW2_CLIENT_GUID}"),
+    )
+    for hive, subkey in locations:
+        try:
+            with winreg.OpenKey(hive, subkey) as key:
+                val, _ = winreg.QueryValueEx(key, "pv")
+                text = str(val or "").strip()
+                if text and _VERSION_DIR_RE.fullmatch(text):
+                    return text
+        except OSError:
+            continue
+    return None
+
+
+def _default_webview2_roots() -> list[Path]:
+    roots: list[Path] = []
+    for env_key in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
+        base = os.environ.get(env_key, "").strip()
+        if base:
+            roots.append(Path(base) / "Microsoft" / "EdgeWebView" / "Application")
+    return roots
+
+
+def _resolve_win32_webview2_runtime_fallback(
+    registered_version: str | None = None,
+    search_roots: list[Path] | None = None,
+) -> Path | None:
+    """Return the newest intact WebView2 runtime dir when the registered version is missing msedgewebview2.exe."""
+    if os.environ.get("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", "").strip():
+        return None
+    reg_ver = registered_version if registered_version is not None else _read_registered_webview2_version()
+    roots = search_roots if search_roots is not None else _default_webview2_roots()
+
+    if reg_ver:
+        for root in roots:
+            if (root / reg_ver / "msedgewebview2.exe").is_file():
+                return None
+
+    candidates: list[tuple[tuple[int, ...], Path]] = []
+    for root in roots:
+        if not root.is_dir():
+            continue
+        try:
+            for child in root.iterdir():
+                if not child.is_dir() or not _VERSION_DIR_RE.fullmatch(child.name):
+                    continue
+                if (child / "msedgewebview2.exe").is_file():
+                    candidates.append((_parse_version_tuple(child.name), child))
+        except OSError:
+            continue
+
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[0][1]
 
 DWMWA_USE_IMMERSIVE_DARK_MODE = 20
 DWMWA_WINDOW_CORNER_PREFERENCE = 33
@@ -1046,6 +1120,10 @@ class DesktopWindow:
                 storage_path=str(storage_dir),
             )
         else:
+            fallback_wv2 = _resolve_win32_webview2_runtime_fallback()
+            if fallback_wv2 is not None:
+                webview.settings["WEBVIEW2_RUNTIME_PATH"] = str(fallback_wv2)
+                print(f"[desktop] Using fallback Edge WebView2 runtime: {fallback_wv2}")
             webview.start(
                 gui="edgechromium",
                 private_mode=False,

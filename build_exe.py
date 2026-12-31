@@ -16,7 +16,7 @@ ASSETS_DIR = ROOT_DIR / "build_assets"
 ICON_PATH = ASSETS_DIR / "camup.ico"
 OUT_DIR = ROOT_DIR / "dist" / "CamUP"
 
-COLLECT_ALL = ["webview", "pythonnet", "clr_loader"]
+COLLECT_ALL = ["webview", "pythonnet", "clr_loader", "certifi"]
 
 HIDDEN_IMPORTS = [
     "uvicorn.logging",
@@ -46,6 +46,7 @@ HIDDEN_IMPORTS = [
     "webview.platforms.edgechromium",
     "backend.desktop",
     "backend.preview_service",
+    "certifi",
 ]
 
 

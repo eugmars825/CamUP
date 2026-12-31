@@ -1048,6 +1048,60 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(direct.status_code, 200)
                 self.assertEqual(direct.headers.get("cache-control"), "no-store")
 
+    def test_resolve_win32_webview2_runtime_fallback(self) -> None:
+        import build_exe
+        from backend.desktop import _resolve_win32_webview2_runtime_fallback
+
+        self.assertIn("certifi", build_exe.COLLECT_ALL)
+        self.assertIn("certifi", build_exe.HIDDEN_IMPORTS)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "EdgeWebView" / "Application"
+            broken = root / "159.0.4402.78"
+            broken.mkdir(parents=True)
+            older_good = root / "158.0.1.1"
+            older_good.mkdir(parents=True)
+            (older_good / "msedgewebview2.exe").write_bytes(b"mz")
+            newest_good = root / "159.0.4402.72"
+            newest_good.mkdir(parents=True)
+            (newest_good / "msedgewebview2.exe").write_bytes(b"mz")
+            (root / "SetupMetrics").mkdir()
+
+            with patch.dict(os.environ, {"WEBVIEW2_BROWSER_EXECUTABLE_FOLDER": ""}, clear=False):
+                # Broken registered .78 falls back to newest intact .72
+                hit = _resolve_win32_webview2_runtime_fallback(
+                    registered_version="159.0.4402.78",
+                    search_roots=[root],
+                )
+                self.assertEqual(hit, newest_good)
+
+                # Healthy registered .72 returns None (use default system runtime)
+                self.assertIsNone(
+                    _resolve_win32_webview2_runtime_fallback(
+                        registered_version="159.0.4402.72",
+                        search_roots=[root],
+                    )
+                )
+
+                # No intact runtime returns None
+                empty_root = Path(tmp) / "Empty"
+                empty_root.mkdir()
+                self.assertIsNone(
+                    _resolve_win32_webview2_runtime_fallback(
+                        registered_version="159.0.4402.78",
+                        search_roots=[empty_root],
+                    )
+                )
+
+            # Explicit env override returns None
+            with patch.dict(os.environ, {"WEBVIEW2_BROWSER_EXECUTABLE_FOLDER": str(older_good)}, clear=False):
+                self.assertIsNone(
+                    _resolve_win32_webview2_runtime_fallback(
+                        registered_version="159.0.4402.78",
+                        search_roots=[root],
+                    )
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

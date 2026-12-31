@@ -451,8 +451,20 @@ html[data-mac-titlebar="true"][data-native-glass="true"]:not([data-theme="light"
   background: rgba(14, 13, 12, 0.48);
 }
 
+/* Frosted light glass veil preserves contrast over dark desktop and windows on macOS. */
+html[data-mac-titlebar="true"][data-native-glass="true"][data-theme="light"]:not([data-material="solid"]) {
+  --text-secondary: #2f2a24;
+  --text-muted: #433d36;
+  --surface-sidebar: rgba(255, 255, 255, 0.24);
+  --surface-panel: rgba(255, 255, 255, 0.72);
+  --nav-active-bg: rgba(255, 255, 255, 0.82);
+  --nav-active-border: rgba(24, 21, 17, 0.24);
+  --status-warning: #6b3b00;
+  --status-warning-bg: rgba(254, 243, 218, 0.86);
+}
+
 html[data-mac-titlebar="true"][data-native-glass="true"][data-theme="light"]:not([data-material="solid"]) .app-shell {
-  background: rgba(248, 245, 240, 0.36);
+  background: rgba(248, 245, 240, 0.68);
 }
 
 body {
