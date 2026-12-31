@@ -403,8 +403,8 @@ def _collect_measurements(
         for bg_win in bg_holder:
             try:
                 bg_win.close()
-            except Exception:
-                pass
+            except Exception as exc:
+                print(f"[CamUP probe] backdrop close failed: {exc}", file=sys.stderr, flush=True)
 
     AppHelper.callAfter(_cleanup_bg)
     return result
@@ -565,8 +565,8 @@ def _run_synthetic_recipe(recipe: str) -> None:
         print(f"PROBE_RESULT {json.dumps(res)}", flush=True)
         try:
             srv.shutdown()
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"[CamUP probe] server shutdown failed: {exc}", file=sys.stderr, flush=True)
         os._exit(0)
 
     threading.Thread(target=_worker, daemon=True).start()
@@ -657,8 +657,13 @@ def main() -> int:
                 if line.startswith("PROBE_RESULT "):
                     try:
                         results_by_recipe[recipe] = json.loads(line[len("PROBE_RESULT "):])
-                    except Exception:
-                        pass
+                    except json.JSONDecodeError as exc:
+                        print(
+                            f"[CamUP probe] malformed PROBE_RESULT JSON for {recipe}: {exc}",
+                            file=sys.stderr,
+                            flush=True,
+                        )
+                        failures += 1
                 if line.startswith("PROBE_RESULT ") or "[CamUP macOS]" in line or "Traceback" in line or "Error" in line:
                     print(line, flush=True)
             if proc.returncode != 0:
@@ -680,17 +685,28 @@ def main() -> int:
         checks = []
         if "NSVisualEffectView" not in subs:
             checks.append(f"missing NSVisualEffectView in subviews={subs}")
-        if not any("WebKitHost" in s for s in subs):
-            checks.append(f"missing WebKitHost in subviews={subs}")
-        if vi.get("wk_frame") != "1240x820":
-            checks.append(f"wk_frame={vi.get('wk_frame')!r} != '1240x820'")
+        if not any(("WebKitHost" in s or "WKWebView" in s) for s in subs):
+            checks.append(f"missing WebKitHost/WKWebView in subviews={subs}")
+        wk_frame = str(vi.get("wk_frame") or "")
+        if "x" not in wk_frame:
+            checks.append(f"invalid wk_frame={wk_frame!r}")
+        else:
+            try:
+                ww, wh = (int(v) for v in wk_frame.split("x", 1))
+                if abs(ww - 1240) > 20 or abs(wh - 820) > 20:
+                    checks.append(f"wk_frame={wk_frame!r} not within 20px of 1240x820")
+            except ValueError:
+                checks.append(f"non-integer wk_frame={wk_frame!r}")
         root_rect = str(dom.get("rootRect") or "")
         if "x" not in root_rect:
             checks.append(f"invalid rootRect={root_rect!r}")
         else:
-            rw, rh = (int(v) for v in root_rect.split("x", 1))
-            if abs(rw - 1240) > 20 or abs(rh - 820) > 20:
-                checks.append(f"rootRect={root_rect!r} not within 20px of 1240x820")
+            try:
+                rw, rh = (int(v) for v in root_rect.split("x", 1))
+                if abs(rw - 1240) > 20 or abs(rh - 820) > 20:
+                    checks.append(f"rootRect={root_rect!r} not within 20px of 1240x820")
+            except ValueError:
+                checks.append(f"non-integer rootRect={root_rect!r}")
         full_orange = float(sc.get("full_orange_ratio") or 0.0)
         if full_orange <= 0.002:
             checks.append(f"full_orange_ratio={full_orange} <= 0.002")

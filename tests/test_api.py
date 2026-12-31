@@ -743,14 +743,24 @@ class ApiTests(unittest.TestCase):
         wk = _WK(_Rect(1240, 820))
         camup_win = _Win(_Rect(1240, 820), wk)
         decoy_cv = _View(_Rect(500, 500))
+        decoy_wk = _WK(_Rect(500, 500))
         decoy_win = _Win(_Rect(500, 500), decoy_cv)
         py_win = SimpleNamespace(uid="master", native=camup_win)
-        bv_map = {"master": SimpleNamespace(window=camup_win, webview=wk)}
+        # Put decoy first so a bug that picks the first BrowserView entry fails.
+        bv_map = {
+            "decoy": SimpleNamespace(window=decoy_win, webview=decoy_wk),
+            "master": SimpleNamespace(window=camup_win, webview=wk),
+        }
 
         target_win, target_wk = _resolve_mac_target_window(py_win, bv_map)
         self.assertIs(target_win, camup_win)
         self.assertIsNot(target_win, decoy_win)
         self.assertIs(target_wk, wk)
+
+        # Direct contentView loadRequest_ fallback before vibrancy wraps contentView in root.
+        fb_direct_win, fb_direct_wk = _resolve_mac_target_window(py_win, {})
+        self.assertIs(fb_direct_win, camup_win)
+        self.assertIs(fb_direct_wk, wk)
 
         fake_appkit = SimpleNamespace(
             NSView=_View,
@@ -762,25 +772,75 @@ class ApiTests(unittest.TestCase):
             NSVisualEffectStateActive=1,
             NSVisualEffectStateInactive=2,
             NSVisualEffectMaterialHUDWindow=13,
+            NSAppearanceNameDarkAqua="NSAppearanceNameDarkAqua",
+            NSAppearanceNameAqua="NSAppearanceNameAqua",
+            NSAppearance=SimpleNamespace(appearanceNamed_=lambda _name: object()),
+            NSApplication=SimpleNamespace(
+                sharedApplication=lambda: SimpleNamespace(
+                    setAppearance_=lambda _a: None,
+                    windows=lambda: [decoy_win, camup_win],
+                )
+            ),
+            NSColor=SimpleNamespace(
+                colorWithSRGBRed_green_blue_alpha_=lambda *args: args,
+                clearColor=lambda: "clear",
+            ),
+            NSWindowCloseButton=0,
+            NSWindowMiniaturizeButton=1,
+            NSWindowZoomButton=2,
+            NSWindowStyleMaskFullSizeContentView=1 << 15,
+            NSWindowTitleHidden=1,
+            NSEventMaskLeftMouseDown=1 << 1,
+            NSWindowStyleMaskFullScreen=1 << 14,
+            NSEvent=SimpleNamespace(
+                addLocalMonitorForEventsMatchingMask_handler_=lambda _mask, handler: handler
+            ),
             NSMakeRect=lambda _x, _y, w, h: _Rect(w, h),
         )
-        root, vev, ok = _configure_mac_window_vibrancy(
-            target_win,
-            target_wk,
-            fake_appkit,
-            theme="dark",
-            material="acrylic",
-            bg_color=object(),
-            clear_color=object(),
-        )
-        self.assertTrue(ok)
+        # Add window chrome hooks required by DesktopWindow.apply_appearance.
+        for win_obj in (camup_win, decoy_win):
+            win_obj.setAppearance_ = lambda _a: None
+            win_obj.styleMask = lambda: 0
+            win_obj.setStyleMask_ = lambda _m: None
+            win_obj.setTitlebarAppearsTransparent_ = lambda _v: None
+            win_obj.setTitleVisibility_ = lambda _v: None
+            win_obj.standardWindowButton_ = lambda _b: None
+            win_obj.setMovable_ = lambda _v: None
+            win_obj.setMovableByWindowBackground_ = lambda _v: None
+            win_obj.invalidateShadow = lambda: None
+
+        from backend.desktop import DesktopWindow
+
+        fake_app_helper = SimpleNamespace(callAfter=lambda fn: fn())
+        fake_pyobjc_tools = SimpleNamespace(AppHelper=fake_app_helper)
+        fake_cocoa = SimpleNamespace(BrowserView=SimpleNamespace(instances=bv_map))
+        desktop = DesktopWindow(url="http://127.0.0.1:18781", start_hidden=False)
+        desktop._window = py_win
+
+        with patch("backend.desktop.sys.platform", "darwin"), patch.dict(
+            "sys.modules",
+            {
+                "AppKit": fake_appkit,
+                "PyObjCTools": fake_pyobjc_tools,
+                "PyObjCTools.AppHelper": fake_app_helper,
+                "webview.platforms.cocoa": fake_cocoa,
+            },
+        ):
+            res = desktop.apply_appearance("dark", "acrylic")
+
+        self.assertTrue(res["applied"])
+        self.assertTrue(res["native_backdrop"])
+        root = desktop._mac_root_view
+        vev = desktop._mac_vev
+        self.assertIsNotNone(root)
+        self.assertIsNotNone(vev)
         self.assertEqual(camup_win.contentView().subviews(), [vev, wk])
         self.assertIs(camup_win.contentView(), root)
         self.assertEqual((wk.bounds().size.width, wk.bounds().size.height), (1240, 820))
         self.assertIs(decoy_win.contentView(), decoy_cv)
         self.assertEqual(decoy_cv.subviews(), [])
 
-        # Fallback without BrowserView entry still resolves native window and child WKWebView.
+        # Post-wrap fallback without BrowserView entry still resolves native window and child WKWebView.
         fb_win, fb_wk = _resolve_mac_target_window(py_win, {})
         self.assertIs(fb_win, camup_win)
         self.assertIs(fb_wk, wk)
