@@ -155,6 +155,20 @@ class MacOSPackagingTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 _audit_app_macho(bad_bundle, "arm64")
 
+    def test_macos_release_workflow_avoids_pipefail_sigpipe(self) -> None:
+        workflow_path = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "release-macos.yml"
+        text = workflow_path.read_text(encoding="utf-8")
+        self.assertNotIn(
+            "| head",
+            text,
+            "Avoid '| head' under 'set -euo pipefail' (causes SIGPIPE exit 141); use \"sed -n '1p'\" or print directly.",
+        )
+        self.assertNotIn(
+            "| grep -q",
+            text,
+            "Avoid '| grep -q' under 'set -euo pipefail' (causes SIGPIPE exit 141); capture output first and use 'grep -Fx'.",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
