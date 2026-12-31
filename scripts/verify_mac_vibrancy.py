@@ -155,8 +155,10 @@ def _analyze_snapshot_bytes(png_bytes: bytes) -> dict[str, Any]:
             right_count += 1
             if is_orange:
                 right_orange += 1
+    mean_alpha = sum(p[3] for p in pixels) / total
     return {
         "size": f"{w}x{h}",
+        "mean_alpha": round(mean_alpha, 1),
         "opaque_ratio": round(opaque / total, 4),
         "orange_ratio": round(orange / total, 4),
         "left_opaque_ratio": round(left_alpha / max(1, left_count), 4),
@@ -200,6 +202,8 @@ def _analyze_screencapture(png_path: Path, ns_win: object, appkit: object) -> di
     rr = sum(p[0] for p in rpix) / max(1, len(rpix))
     rg = sum(p[1] for p in rpix) / max(1, len(rpix))
     rb = sum(p[2] for p in rpix) / max(1, len(rpix))
+    full_pix = list(crop.getdata())
+    full_orange = sum(1 for r, g, b in full_pix if r > 180 and 80 < g < 165 and b < 90)
     r_orange = sum(1 for r, g, b in rpix if r > 180 and 80 < g < 165 and b < 90)
     return {
         "screen_img": f"{img_w}x{img_h}",
@@ -209,6 +213,7 @@ def _analyze_screencapture(png_path: Path, ns_win: object, appkit: object) -> di
         "left_magenta_score": round(magenta_score, 1),
         "right_rgb": [round(rr, 1), round(rg, 1), round(rb, 1)],
         "right_orange_ratio": round(r_orange / max(1, len(rpix)), 4),
+        "full_orange_ratio": round(full_orange / max(1, len(full_pix)), 4),
     }
 
 
@@ -636,6 +641,7 @@ def main() -> int:
 
     print("=== macOS WKWebView Vibrancy Probe ===", flush=True)
     failures = 0
+    results_by_recipe: dict[str, dict[str, Any]] = {}
     for recipe in RECIPES:
         print(f"--- Running {recipe} ---", flush=True)
         try:
@@ -648,6 +654,11 @@ def main() -> int:
             )
             combined = "\n".join(part for part in (proc.stdout, proc.stderr) if part).strip()
             for line in combined.splitlines():
+                if line.startswith("PROBE_RESULT "):
+                    try:
+                        results_by_recipe[recipe] = json.loads(line[len("PROBE_RESULT "):])
+                    except Exception:
+                        pass
                 if line.startswith("PROBE_RESULT ") or "[CamUP macOS]" in line or "Traceback" in line or "Error" in line:
                     print(line, flush=True)
             if proc.returncode != 0:
@@ -656,8 +667,45 @@ def main() -> int:
         except subprocess.TimeoutExpired:
             print(f"PROBE_RESULT {json.dumps({'recipe': recipe, 'error': 'subprocess timeout'})}", flush=True)
             failures += 1
+
+    r5 = results_by_recipe.get("R5_camup_real_frontend")
+    if not r5:
+        print("R5_ASSERT_FAIL: missing R5_camup_real_frontend result", flush=True)
+        failures += 1
+    else:
+        vi = r5.get("view_info") or {}
+        subs = vi.get("subviews") or []
+        dom = r5.get("dom") or {}
+        sc = r5.get("screen_capture") or {}
+        checks = []
+        if "NSVisualEffectView" not in subs:
+            checks.append(f"missing NSVisualEffectView in subviews={subs}")
+        if not any("WebKitHost" in s for s in subs):
+            checks.append(f"missing WebKitHost in subviews={subs}")
+        if vi.get("wk_frame") != "1240x820":
+            checks.append(f"wk_frame={vi.get('wk_frame')!r} != '1240x820'")
+        root_rect = str(dom.get("rootRect") or "")
+        if "x" not in root_rect:
+            checks.append(f"invalid rootRect={root_rect!r}")
+        else:
+            rw, rh = (int(v) for v in root_rect.split("x", 1))
+            if abs(rw - 1240) > 20 or abs(rh - 820) > 20:
+                checks.append(f"rootRect={root_rect!r} not within 20px of 1240x820")
+        full_orange = float(sc.get("full_orange_ratio") or 0.0)
+        if full_orange <= 0.002:
+            checks.append(f"full_orange_ratio={full_orange} <= 0.002")
+        if checks:
+            print(f"R5_ASSERT_FAIL: {'; '.join(checks)}", flush=True)
+            failures += 1
+        else:
+            print(
+                f"R5_ASSERT_PASS: subviews={subs} wk_frame={vi.get('wk_frame')} "
+                f"rootRect={root_rect} full_orange_ratio={full_orange}",
+                flush=True,
+            )
+
     print(f"=== Probe complete (failures={failures}) ===", flush=True)
-    return 0
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

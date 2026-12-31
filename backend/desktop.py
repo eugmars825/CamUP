@@ -86,6 +86,41 @@ def _is_mac_titlebar_drag_point(
     return True
 
 
+def _resolve_mac_target_window(
+    py_window: object | None,
+    browser_view_instances: dict[object, object] | None = None,
+) -> tuple[object | None, object | None]:
+    """Return only the NSWindow and WKWebView owned by py_window, never unrelated app windows."""
+    if py_window is None:
+        return None, None
+    instances = browser_view_instances
+    if instances is None:
+        try:
+            from webview.platforms.cocoa import BrowserView
+
+            instances = BrowserView.instances
+        except Exception:
+            instances = {}
+    uid = getattr(py_window, "uid", None)
+    bv = instances.get(uid) if uid is not None and isinstance(instances, dict) else None
+
+    ns_win = getattr(bv, "window", None) if bv is not None else None
+    if ns_win is None:
+        ns_win = getattr(py_window, "native", None)
+
+    wk = getattr(bv, "webview", None) if bv is not None else None
+    if wk is None and ns_win is not None:
+        cv = ns_win.contentView()
+        if cv is not None and hasattr(cv, "loadRequest_"):
+            wk = cv
+        elif cv is not None and hasattr(cv, "subviews"):
+            for sub in cv.subviews():
+                if hasattr(sub, "loadRequest_"):
+                    wk = sub
+                    break
+    return ns_win, wk
+
+
 def _rect_has_positive_size(rect: object) -> bool:
     try:
         return float(rect.size.width) > 0 and float(rect.size.height) > 0
@@ -354,9 +389,9 @@ class DesktopWindow:
 
         def _on_left_mouse_down(event: object) -> object:
             try:
-                app = appkit.NSApplication.sharedApplication()
                 ns_win = event.window()
-                if ns_win is None or ns_win not in app.windows():
+                target_win, _ = _resolve_mac_target_window(self._window)
+                if ns_win is None or target_win is None or ns_win != target_win:
                     return event
                 frame = ns_win.frame()
                 loc = event.locationInWindow()
@@ -703,25 +738,6 @@ class DesktopWindow:
                     AppKit.NSWindowZoomButton,
                 )
 
-                def _find_wk_webview(ns_win: object) -> object | None:
-                    cv = ns_win.contentView()
-                    if cv is not None and hasattr(cv, "loadRequest_"):
-                        return cv
-                    if cv is not None and hasattr(cv, "subviews"):
-                        for sub in cv.subviews():
-                            if hasattr(sub, "loadRequest_"):
-                                return sub
-                    if self._window is not None:
-                        try:
-                            from webview.platforms.cocoa import BrowserView
-
-                            bv = BrowserView.instances.get(self._window.uid)
-                            if bv is not None and getattr(bv, "webview", None) is not None:
-                                return bv.webview
-                        except Exception as exc:
-                            print(f"[CamUP macOS] BrowserView lookup failed: {exc}", file=sys.stderr, flush=True)
-                    return None
-
                 def _apply_mac_appearance() -> None:
                     app = AppKit.NSApplication.sharedApplication()
                     appearance = AppKit.NSAppearance.appearanceNamed_(appearance_name)
@@ -729,7 +745,8 @@ class DesktopWindow:
                         app.setAppearance_(appearance)
                     bg_color = AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(*bg_rgb)
                     clear_color = AppKit.NSColor.clearColor()
-                    for ns_win in app.windows():
+                    ns_win, wk = _resolve_mac_target_window(self._window)
+                    if ns_win is not None:
                         try:
                             if appearance is not None:
                                 ns_win.setAppearance_(appearance)
@@ -749,7 +766,6 @@ class DesktopWindow:
                             ns_win.setMovable_(True)
                             ns_win.setMovableByWindowBackground_(False)
 
-                            wk = _find_wk_webview(ns_win)
                             if wk is not None:
                                 was_init = self._mac_root_view is None
                                 root, vev, draws_bg_ok = _configure_mac_window_vibrancy(
@@ -770,12 +786,14 @@ class DesktopWindow:
                                         btn.setHidden_(False)
 
                                 if was_init:
+                                    win_f = ns_win.frame()
                                     rf = root.frame()
                                     wf = wk.frame()
                                     sub_count = len(list(root.subviews()))
                                     print(
                                         f"[CamUP macOS] vibrancy configured theme={theme} material={material} "
                                         f"vibrancy={use_vibrancy} draws_bg_ok={draws_bg_ok} "
+                                        f"win={win_f.size.width:.0f}x{win_f.size.height:.0f} "
                                         f"root={rf.size.width:.0f}x{rf.size.height:.0f} "
                                         f"wk={wf.size.width:.0f}x{wf.size.height:.0f} subviews={sub_count}",
                                         file=sys.stderr,

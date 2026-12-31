@@ -636,6 +636,155 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(ok4_sol)
         self.assertEqual(wk4.kv_values, {"drawsTransparentBackground": False})
 
+    def test_resolve_mac_target_window_ignores_other_app_windows(self) -> None:
+        from types import SimpleNamespace
+
+        from backend.desktop import _configure_mac_window_vibrancy, _resolve_mac_target_window
+
+        class _Rect:
+            def __init__(self, w: float, h: float) -> None:
+                self.origin = SimpleNamespace(x=0.0, y=0.0)
+                self.size = SimpleNamespace(width=w, height=h)
+
+        class _View:
+            def __init__(self, frame: _Rect) -> None:
+                self._frame = frame
+                self._subviews: list[object] = []
+                self._superview: object | None = None
+
+            @classmethod
+            def alloc(cls):
+                return SimpleNamespace(initWithFrame_=lambda frame: cls(frame))
+
+            def frame(self) -> _Rect:
+                return self._frame
+
+            def bounds(self) -> _Rect:
+                return _Rect(self._frame.size.width, self._frame.size.height)
+
+            def setFrame_(self, frame: _Rect) -> None:
+                self._frame = frame
+
+            def subviews(self) -> list[object]:
+                return list(self._subviews)
+
+            def superview(self) -> object | None:
+                return self._superview
+
+            def removeFromSuperview(self) -> None:
+                if self._superview is not None and hasattr(self._superview, "_subviews"):
+                    self._superview._subviews = [v for v in self._superview._subviews if v is not self]
+                self._superview = None
+
+            def addSubview_(self, view: object) -> None:
+                self._subviews.append(view)
+                view._superview = self
+
+            def addSubview_positioned_relativeTo_(self, view: object, positioned: int, relative_to: object) -> None:
+                if relative_to in self._subviews:
+                    idx = self._subviews.index(relative_to)
+                    self._subviews.insert(idx + 1 if positioned == 1 else idx, view)
+                else:
+                    self._subviews.append(view)
+                view._superview = self
+
+            def setAutoresizingMask_(self, _mask: int) -> None:
+                return None
+
+            def setHidden_(self, _hidden: bool) -> None:
+                return None
+
+        class _VEV(_View):
+            def setMaterial_(self, _val: int) -> None:
+                return None
+
+            def setBlendingMode_(self, _val: int) -> None:
+                return None
+
+            def setState_(self, _val: int) -> None:
+                return None
+
+        class _WK(_View):
+            def loadRequest_(self, _req: object) -> None:
+                return None
+
+            def setValue_forKey_(self, _val: object, _key: str) -> None:
+                return None
+
+        class _Win:
+            def __init__(self, frame: _Rect, cv: object) -> None:
+                self._frame = frame
+                self._cv = cv
+
+            def contentView(self) -> object:
+                return self._cv
+
+            def setContentView_(self, view: object) -> None:
+                self._cv = view
+
+            def frame(self) -> _Rect:
+                return self._frame
+
+            def contentLayoutRect(self) -> _Rect:
+                return _Rect(self._frame.size.width, self._frame.size.height)
+
+            def makeFirstResponder_(self, _view: object) -> None:
+                return None
+
+            def setOpaque_(self, _val: bool) -> None:
+                return None
+
+            def setHasShadow_(self, _val: bool) -> None:
+                return None
+
+            def setBackgroundColor_(self, _color: object) -> None:
+                return None
+
+        wk = _WK(_Rect(1240, 820))
+        camup_win = _Win(_Rect(1240, 820), wk)
+        decoy_cv = _View(_Rect(500, 500))
+        decoy_win = _Win(_Rect(500, 500), decoy_cv)
+        py_win = SimpleNamespace(uid="master", native=camup_win)
+        bv_map = {"master": SimpleNamespace(window=camup_win, webview=wk)}
+
+        target_win, target_wk = _resolve_mac_target_window(py_win, bv_map)
+        self.assertIs(target_win, camup_win)
+        self.assertIsNot(target_win, decoy_win)
+        self.assertIs(target_wk, wk)
+
+        fake_appkit = SimpleNamespace(
+            NSView=_View,
+            NSVisualEffectView=_VEV,
+            NSViewWidthSizable=2,
+            NSViewHeightSizable=16,
+            NSWindowAbove=1,
+            NSVisualEffectBlendingModeBehindWindow=0,
+            NSVisualEffectStateActive=1,
+            NSVisualEffectStateInactive=2,
+            NSVisualEffectMaterialHUDWindow=13,
+            NSMakeRect=lambda _x, _y, w, h: _Rect(w, h),
+        )
+        root, vev, ok = _configure_mac_window_vibrancy(
+            target_win,
+            target_wk,
+            fake_appkit,
+            theme="dark",
+            material="acrylic",
+            bg_color=object(),
+            clear_color=object(),
+        )
+        self.assertTrue(ok)
+        self.assertEqual(camup_win.contentView().subviews(), [vev, wk])
+        self.assertIs(camup_win.contentView(), root)
+        self.assertEqual((wk.bounds().size.width, wk.bounds().size.height), (1240, 820))
+        self.assertIs(decoy_win.contentView(), decoy_cv)
+        self.assertEqual(decoy_cv.subviews(), [])
+
+        # Fallback without BrowserView entry still resolves native window and child WKWebView.
+        fb_win, fb_wk = _resolve_mac_target_window(py_win, {})
+        self.assertIs(fb_win, camup_win)
+        self.assertIs(fb_wk, wk)
+
     def test_security_guards_csv_sanitization_and_readonly_check(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
