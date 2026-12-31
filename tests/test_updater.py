@@ -184,7 +184,7 @@ class UpdaterTests(unittest.TestCase):
             }
             with patch.dict(os.environ, env_patch, clear=False), patch(
                 "backend.updater._open_validated_url", side_effect=fake_open
-            ):
+            ), patch("backend.updater.sys.platform", "win32"):
                 app = create_app()
                 with TestClient(app) as client:
                     st0 = client.get("/api/updates/status")
