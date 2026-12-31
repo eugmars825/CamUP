@@ -59,11 +59,33 @@ export function statusLabel(status: string): string {
   }
 }
 
+export const CAMERA_PROFILE_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: "Insta360", label: "Insta360" },
+  { value: "GoPro", label: "GoPro" },
+  { value: "DJI_Action", label: "DJI Action" },
+  { value: "DJI_Pocket", label: "DJI Pocket" },
+  { value: "DJI_Drone", label: "DJI Drone" },
+  { value: "DJI_Mic", label: "DJI Mic" },
+  { value: "Sony", label: "Sony Alpha" },
+  { value: "Canon", label: "Canon EOS" },
+  { value: "Nikon", label: "Nikon" },
+  { value: "Fujifilm", label: "Fujifilm" },
+  { value: "Panasonic", label: "Panasonic Lumix" },
+  { value: "OM_System", label: "OM System / Olympus" },
+  { value: "Ricoh", label: "Ricoh" },
+  { value: "Leica", label: "Leica" },
+  { value: "Blackmagic", label: "Blackmagic" },
+  { value: "USB_Camera", label: "Generic USB Camera" },
+];
+
+const CAMERA_LABEL_MAP: Record<string, string> = {
+  ...Object.fromEntries(CAMERA_PROFILE_OPTIONS.map((opt) => [opt.value, opt.label])),
+  USB_Camera: "USB Camera",
+  Insta360_Cloud: "Insta360+ Cloud",
+};
+
 export function cameraDisplayName(cameraType: string): string {
-  if (cameraType === "DJI_Action") return "DJI Action";
-  if (cameraType === "USB_Camera") return "USB Camera";
-  if (cameraType === "Insta360_Cloud") return "Insta360+ Cloud";
-  return cameraType;
+  return CAMERA_LABEL_MAP[cameraType] ?? cameraType.replace(/_/g, " ");
 }
 
 export function previewFolderPath(template: string, camera = "Insta360", date = "2026-12-21"): string {

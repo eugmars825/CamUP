@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../api";
-import { cameraDisplayName, formatBytes, formatDriveLabel, formatSpeed, formatTimestamp, statusLabel } from "../format";
+import { CAMERA_PROFILE_OPTIONS, cameraDisplayName, formatBytes, formatDriveLabel, formatSpeed, formatTimestamp, statusLabel } from "../format";
 import type {
   BackupJob,
   ConnectedDevice,
@@ -200,7 +200,7 @@ export function LiveDockView({
           <h1 className="page-title">Live Dock</h1>
           <p className="page-subtitle">
             {settings.auto_backup_enabled
-              ? "Auto-backup is active. Plug in an Insta360 or DJI Action camera via USB to copy media and keep card originals intact."
+              ? "Auto-backup is active. Plug in an Insta360, GoPro, DJI, Sony, Canon, Nikon, Fujifilm, or DCIM/M4ROOT camera card to copy media safely."
               : "Auto-backup is paused. Connect a camera and trigger backups manually when ready."}
           </p>
         </div>
@@ -239,7 +239,7 @@ export function LiveDockView({
             <IconUsb />
             <h3>No camera mounted yet</h3>
             <p>
-              Plug in your Insta360 or DJI Action via USB-C and switch the camera to File Transfer or U-Disk mode. You can also test backup rules right now using a local media folder.
+              Plug in your Insta360, GoPro, DJI, Sony, Canon, Nikon, or Fujifilm card reader (or switch a camera to File Transfer / U-Disk mode). You can also test backup rules right now using a local media folder.
             </p>
             <div className="header-actions">
               <button type="button" className="btn btn-primary" onClick={() => setIngestOpen(true)}>
@@ -471,9 +471,11 @@ export function LiveDockView({
               onChange={(ev) => setCameraOverride(ev.target.value)}
             >
               <option value="">Auto-detect from filenames and folders</option>
-              <option value="Insta360">Insta360</option>
-              <option value="DJI_Action">DJI Action</option>
-              <option value="USB_Camera">Generic USB Camera</option>
+              {CAMERA_PROFILE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
           <div className="field">

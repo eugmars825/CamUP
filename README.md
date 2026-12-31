@@ -1,15 +1,15 @@
 <div align="center">
   <img src="docs/icon.svg" alt="CamUP" width="96" height="96" />
   <h1>CamUP</h1>
-  <p>Automatic USB and cloud backup desktop app for Insta360, DJI Action, and generic DCIM cameras.</p>
+  <p>Automatic USB and cloud backup desktop app for Insta360, GoPro, DJI, Sony, Canon, Nikon, Fujifilm, and DCIM/M4ROOT cameras.</p>
   <p>
-    <a href="https://github.com/eugmars825/CamUP/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/Release-v0.3.0-e07a2e.svg" alt="Release v0.3.0" /></a>
+    <a href="https://github.com/eugmars825/CamUP/releases/tag/v0.4.0"><img src="https://img.shields.io/badge/Release-v0.4.0-e07a2e.svg" alt="Release v0.4.0" /></a>
     <a href="https://eugmars825.github.io/CamUP/"><img src="https://img.shields.io/badge/Website-CamUP-2b2620.svg" alt="Website" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red.svg" alt="License: MITNC-1.0" /></a>
   </p>
 </div>
 
-CamUP is a local Windows and macOS desktop application for automatic USB media backup from Insta360, DJI Action, and generic DCIM cameras to Google Drive, other rclone clouds (OneDrive, Dropbox, S3/R2, Backblaze B2, SFTP, WebDAV), and local or NAS folders. It also supports browsing and backing up Insta360+ Cloud libraries through local staging.
+CamUP is a local Windows and macOS desktop application for automatic USB media backup from Insta360, GoPro, DJI (Action, Pocket, Drone, Mic), Sony Alpha (`M4ROOT`), Canon EOS, Nikon, Fujifilm, Panasonic Lumix (`AVCHD`), OM System, Ricoh, Leica, Blackmagic, and generic DCIM cameras to Google Drive, other rclone clouds (OneDrive, Dropbox, S3/R2, Backblaze B2, SFTP, WebDAV), and local or NAS folders. It also supports browsing and backing up Insta360+ Cloud libraries through local staging.
 
 ## Screenshots
 
@@ -39,6 +39,8 @@ CamUP is a local Windows and macOS desktop application for automatic USB media b
 
 ## Key Features
 
+- Universal camera detection and multi-root scanning across `DCIM/`, Sony `PRIVATE/M4ROOT/CLIP` and `SUB/`, Panasonic `PRIVATE/AVCHD/BDMV/STREAM/`, `MP_ROOT/`, `DJI_Audio_*`, and `STEREO/` audio folders, with built-in clip grouping (Insta360 dual-lens, GoPro chapters, Sony clip/XML/proxy pairs) and custom camera rules in `Rules & System`.
+- Full RAW, 10-bit HEIF, cinema, and sidecar support (`.insv`, `.insp`, `.mp4`, `.mov`, `.mxf`, `.mts`, `.braw`, `.lrv`, `.lrf`, `.srt`, `.xml`, `.thm`, `.xmp`, `.gpx`, `.dng`, `.arw`, `.cr2`, `.cr3`, `.nef`, `.nrw`, `.raf`, `.orf`, `.rw2`, `.pef`, `.3fr`, `.heic`, `.heif`, `.hif`) with pure-Python EXIF `DateTimeOriginal` and MP4/MOV `mvhd` creation-date extraction.
 - Automatic USB plug-in detection on Windows (`WM_DEVICECHANGE` and PnP VIDs) and macOS (`/Volumes` via `diskutil` and `system_profiler`), including SD card swap handling on always-connected card readers.
 - Copy-and-keep policy: originals stay untouched on camera SD cards and Insta360+ Cloud.
 - SHA-256 fast-hash deduplication ledger stored locally in SQLite so re-plugged cards skip already-verified files.
@@ -62,8 +64,8 @@ CamUP is a local Windows and macOS desktop application for automatic USB media b
 
 Download prebuilt releases from [GitHub Releases](https://github.com/eugmars825/CamUP/releases/latest):
 
-- **Windows (`x64`):** extract `CamUP-v0.3.0-windows-x64.zip` and launch `CamUP\CamUP.exe`.
-- **macOS (`arm64` Apple Silicon & `x86_64` Intel):** extract `CamUP-v0.3.0-macos-arm64.zip` or `CamUP-v0.3.0-macos-x86_64.zip`. Each bundle includes native `rclone`, `instapi360`, `uv`, and the prebuilt UI inside `CamUP.app`. Double-click `Install_CamUP.command` (clears quarantine, copies `CamUP.app` into `/Applications`, sets up an isolated Python 3.12 runtime in `~/Library/Application Support/CamUP/venv`, and launches CamUP), or drag `CamUP.app` into `/Applications` and run `xattr -cr /Applications/CamUP.app` before first launch. Subsequent launches run offline.
+- **Windows (`x64`):** extract `CamUP-v0.4.0-windows-x64.zip` and launch `CamUP\CamUP.exe`.
+- **macOS (`arm64` Apple Silicon & `x86_64` Intel):** download `CamUP-v0.4.0-macos-arm64.dmg` or `CamUP-v0.4.0-macos-x86_64.dmg` (portable `.zip` archives are also attached). Open the `.dmg`, drag `CamUP.app` into `/Applications`, and run `xattr -cr /Applications/CamUP.app` before first launch if macOS prompts for an ad-hoc signed app. Each `.app` is self-contained with native `rclone`, `instapi360`, and the prebuilt UI.
 
 Verify downloads against the matching `SHA256SUMS-*.txt` file.
 

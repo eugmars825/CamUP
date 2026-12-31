@@ -16,7 +16,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from .camera_detector import scan_camera_source
+from .camera_detector import has_camera_media_root, scan_camera_source
 
 WM_DEVICECHANGE = 0x0219
 DBT_DEVICEARRIVAL = 0x8000
@@ -27,8 +27,13 @@ DRIVE_REMOVABLE = 2
 DRIVE_FIXED = 3
 
 PNP_VENDORS = {
-    "VID_2E1A": ("Insta360", "Switch camera USB mode to U-Disk / File Transfer Mode so Windows mounts a drive letter."),
-    "VID_2CA3": ("DJI_Action", "Tap File Transfer: USB on the camera screen so Windows mounts a drive letter."),
+    "VID_2E1A": ("Insta360", "Switch camera USB mode to U-Disk / File Transfer Mode so a drive volume mounts."),
+    "VID_2CA3": ("DJI_Action", "Tap File Transfer: USB on the camera screen so a drive volume mounts."),
+    "VID_2672": ("GoPro", "Set USB Connection to MTP or insert the microSD card directly into a reader."),
+    "VID_054C": ("Sony", "Set USB Connection Mode to Mass Storage on the Sony camera so a drive volume mounts."),
+    "VID_04A9": ("Canon", "Insert the SD/CFexpress card into a reader (Canon cameras expose PTP by default)."),
+    "VID_04B0": ("Nikon", "Set USB mode to Mass Storage or insert the SD/CFexpress card into a reader."),
+    "VID_04CB": ("Fujifilm", "Set PC Connection Mode to USB Card Reader on the Fujifilm camera."),
 }
 
 
@@ -179,7 +184,7 @@ def _list_candidate_drives() -> list[tuple[str, str]]:
             )
             if removable:
                 candidates.append((str(vol), "removable"))
-            elif (vol / "DCIM").is_dir():
+            elif has_camera_media_root(vol):
                 candidates.append((str(vol), "fixed_dcim"))
         return candidates
 
@@ -195,7 +200,7 @@ def _list_candidate_drives() -> list[tuple[str, str]]:
             candidates.append((root, "removable"))
         elif drive_type == DRIVE_FIXED and root.upper() != "C:\\":
             # Include external USB SSDs/cameras that Windows classifies as DRIVE_FIXED.
-            if (Path(root) / "DCIM").is_dir():
+            if has_camera_media_root(Path(root)):
                 candidates.append((root, "fixed_dcim"))
     return candidates
 
@@ -255,7 +260,8 @@ def _detect_mtp_pnp_devices() -> list[dict[str, str]]:
         pythoncom.CoInitialize()
         try:
             wmi = win32com.client.GetObject("winmgmts:")
-            query = "SELECT DeviceID, Name FROM Win32_PnPEntity WHERE DeviceID LIKE '%VID_2E1A%' OR DeviceID LIKE '%VID_2CA3%'"
+            vid_clauses = " OR ".join(f"DeviceID LIKE '%{vid}%'" for vid in PNP_VENDORS.keys())
+            query = f"SELECT DeviceID, Name FROM Win32_PnPEntity WHERE {vid_clauses}"
             for item in wmi.ExecQuery(query):
                 dev_id = str(getattr(item, "DeviceID", "") or "")
                 name = str(getattr(item, "Name", "") or "USB Camera")

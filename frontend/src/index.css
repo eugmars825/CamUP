@@ -2041,6 +2041,62 @@ html[data-custom-chrome="true"] .main-area {
   word-break: break-all;
 }
 
+.settings-row-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+
+.custom-rules-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.custom-rule-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+}
+
+.custom-rule-name {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.custom-rule-meta {
+  flex: 1;
+  min-width: 140px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.custom-rule-form {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.custom-rule-form .field {
+  flex: 1;
+  min-width: 150px;
+}
+
+.custom-rule-add-btn {
+  flex-shrink: 0;
+  min-height: 36px;
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../api";
 import { previewFolderPath } from "../format";
 import type { AutostartStatus, GlassMaterial, Settings, ThemeMode } from "../types";
-import { IconCheck, IconMoon, IconSun } from "../components/Icons";
+import { IconCheck, IconClose, IconMoon, IconPlus, IconSun } from "../components/Icons";
 import { MaterialMenu } from "../components/MaterialMenu";
 
 interface RulesSettingsViewProps {
@@ -43,11 +43,17 @@ export function RulesSettingsView({
   const [draft, setDraft] = useState<Settings>(settings);
   const [transferText, setTransferText] = useState(() => String(settings.rclone_transfers));
   const [bwText, setBwText] = useState(() => String(settings.bandwidth_limit_mbps));
+  const [newRuleCamera, setNewRuleCamera] = useState("");
+  const [newRuleLabel, setNewRuleLabel] = useState("");
+  const [newRuleFolder, setNewRuleFolder] = useState("");
+  const [ruleError, setRuleError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [startupBusy, setStartupBusy] = useState(false);
 
   const parsedTransfers = clampTransfers(transferText);
   const parsedBandwidth = clampBandwidth(bwText);
+  const rulesChanged =
+    JSON.stringify(draft.custom_camera_rules ?? []) !== JSON.stringify(settings.custom_camera_rules ?? []);
 
   const isDirty =
     draft.auto_backup_enabled !== settings.auto_backup_enabled ||
@@ -55,7 +61,8 @@ export function RulesSettingsView({
     draft.include_proxies !== settings.include_proxies ||
     draft.include_telemetry_raw !== settings.include_telemetry_raw ||
     parsedTransfers !== Number(settings.rclone_transfers) ||
-    parsedBandwidth !== Number(settings.bandwidth_limit_mbps);
+    parsedBandwidth !== Number(settings.bandwidth_limit_mbps) ||
+    rulesChanged;
 
   const isDirtyRef = useRef(isDirty);
   isDirtyRef.current = isDirty;
@@ -83,6 +90,7 @@ export function RulesSettingsView({
         include_telemetry_raw: draft.include_telemetry_raw,
         rclone_transfers: nextTransfers,
         bandwidth_limit_mbps: nextBandwidth,
+        custom_camera_rules: draft.custom_camera_rules ?? [],
       });
       onUpdated(res.settings);
       setDraft(res.settings);
@@ -100,6 +108,41 @@ export function RulesSettingsView({
     setDraft(settings);
     setTransferText(String(settings.rclone_transfers));
     setBwText(String(settings.bandwidth_limit_mbps));
+    setRuleError(null);
+  };
+
+  const handleAddRule = () => {
+    const cam = newRuleCamera.trim();
+    const label = newRuleLabel.trim();
+    const folder = newRuleFolder.trim();
+    if (!cam) {
+      setRuleError("Enter a camera name for the rule.");
+      return;
+    }
+    if (!label && !folder) {
+      setRuleError("Provide a volume label match, a folder match, or both.");
+      return;
+    }
+    setRuleError(null);
+    const nextRule: Settings["custom_camera_rules"][number] = {
+      camera_type: cam,
+      ...(label ? { volume_label_contains: label } : {}),
+      ...(folder ? { folder_contains: folder } : {}),
+    };
+    setDraft((prev) => ({
+      ...prev,
+      custom_camera_rules: [...(prev.custom_camera_rules ?? []), nextRule],
+    }));
+    setNewRuleCamera("");
+    setNewRuleLabel("");
+    setNewRuleFolder("");
+  };
+
+  const handleRemoveRule = (index: number) => {
+    setDraft((prev) => ({
+      ...prev,
+      custom_camera_rules: (prev.custom_camera_rules ?? []).filter((_, idx) => idx !== index),
+    }));
   };
 
   const isMac = autostart.platform === "darwin";
@@ -148,7 +191,7 @@ export function RulesSettingsView({
         <div className="settings-row">
           <div className="settings-copy">
             <h3>Auto-backup on USB plug-in</h3>
-            <p>Start copying media automatically as soon as an Insta360, DJI Action, or DCIM volume mounts. Originals always stay on the card.</p>
+            <p>Start copying media automatically as soon as an Insta360, GoPro, DJI, Sony, Canon, Nikon, Fujifilm, or DCIM/M4ROOT volume mounts. Originals always stay on the card.</p>
           </div>
           <button
             type="button"
@@ -195,7 +238,7 @@ export function RulesSettingsView({
 
         <div className="settings-row">
           <div className="settings-copy">
-            <h3>Include proxy videos (.LRV, .LRF)</h3>
+            <h3>Include proxy videos (.LRV, .LRF, Sony SUB)</h3>
             <p>Keep low-resolution proxy files for fast mobile preview scrubbing alongside master clips.</p>
           </div>
           <button
@@ -212,8 +255,8 @@ export function RulesSettingsView({
 
         <div className="settings-row">
           <div className="settings-copy">
-            <h3>Include telemetry and RAW sidecars (.SRT, .DNG)</h3>
-            <p>Copy DJI subtitle telemetry logs and uncompressed RAW photos alongside MP4 videos.</p>
+            <h3>Include telemetry and RAW sidecars (.SRT, .XML, .THM, .DNG, .ARW, .CR3, .NEF, .RAF)</h3>
+            <p>Copy camera subtitle logs, Catalyst gyro XML, thumbnails, and uncompressed RAW photos alongside master videos.</p>
           </div>
           <button
             type="button"
@@ -268,6 +311,94 @@ export function RulesSettingsView({
               />
             </div>
           </div>
+        </div>
+
+        <div className="settings-row settings-row-stack">
+          <div className="settings-copy settings-copy-grow">
+            <h3>Custom camera rules</h3>
+            <p>Map any SD card volume label or folder name to your own camera folder name. Rules run before built-in brand detection.</p>
+          </div>
+          {(draft.custom_camera_rules ?? []).length > 0 ? (
+            <ul className="custom-rules-list" aria-label="Configured custom camera rules">
+              {(draft.custom_camera_rules ?? []).map((rule, idx) => (
+                <li key={`${rule.camera_type}-${idx}`} className="custom-rule-chip">
+                  <span className="custom-rule-name">{rule.camera_type}</span>
+                  <span className="custom-rule-meta mono">
+                    {[
+                      rule.volume_label_contains ? `label:${rule.volume_label_contains}` : "",
+                      rule.folder_contains ? `folder:${rule.folder_contains}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    aria-label={`Remove rule ${rule.camera_type}`}
+                    onClick={() => handleRemoveRule(idx)}
+                  >
+                    <IconClose />
+                    <span>Remove</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="field-hint">No custom rules yet. Built-in profiles cover Insta360, GoPro, DJI, Sony, Canon, Nikon, Fujifilm, Panasonic, OM System, Ricoh, Leica, and Blackmagic.</p>
+          )}
+          <div className="custom-rule-form">
+            <div className="field field-compact">
+              <label htmlFor="custom-rule-camera">Camera name</label>
+              <input
+                id="custom-rule-camera"
+                className="input"
+                type="text"
+                placeholder="Sony_FX3"
+                value={newRuleCamera}
+                onChange={(ev) => {
+                  setNewRuleCamera(ev.target.value);
+                  if (ruleError) setRuleError(null);
+                }}
+              />
+            </div>
+            <div className="field field-compact">
+              <label htmlFor="custom-rule-label">Volume label contains</label>
+              <input
+                id="custom-rule-label"
+                className="input mono"
+                type="text"
+                placeholder="FX3_CARD"
+                value={newRuleLabel}
+                onChange={(ev) => {
+                  setNewRuleLabel(ev.target.value);
+                  if (ruleError) setRuleError(null);
+                }}
+              />
+            </div>
+            <div className="field field-compact">
+              <label htmlFor="custom-rule-folder">Folder contains</label>
+              <input
+                id="custom-rule-folder"
+                className="input mono"
+                type="text"
+                placeholder="101FX3"
+                value={newRuleFolder}
+                onChange={(ev) => {
+                  setNewRuleFolder(ev.target.value);
+                  if (ruleError) setRuleError(null);
+                }}
+              />
+            </div>
+            <button type="button" className="btn btn-sm custom-rule-add-btn" onClick={handleAddRule}>
+              <IconPlus />
+              <span>Add Rule</span>
+            </button>
+          </div>
+          {ruleError ? (
+            <p className="field-hint text-status-error" role="alert">
+              {ruleError}
+            </p>
+          ) : null}
         </div>
 
         <div className="dirty-actions">

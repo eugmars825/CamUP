@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import struct
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 from backend.camera_detector import (
+    MP4_EPOCH_OFFSET,
     build_remote_subpath,
     compute_fast_hash,
     detect_camera_type,
     extract_capture_date,
+    has_camera_media_root,
     scan_camera_source,
 )
 
@@ -88,6 +92,117 @@ class CameraDetectorTests(unittest.TestCase):
             self.assertEqual(compute_fast_hash(a), compute_fast_hash(b))
             b.write_bytes(b"X" * 2049)
             self.assertNotEqual(compute_fast_hash(a), compute_fast_hash(b))
+
+    def test_gopro_detection_and_chapter_grouping(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            gp = root / "DCIM" / "100GOPRO"
+            gp.mkdir(parents=True)
+            (gp / "GX010123.MP4").write_bytes(b"chap1")
+            (gp / "GX020123.MP4").write_bytes(b"chap2")
+            (gp / "GL010123.LRV").write_bytes(b"proxy")
+            (gp / "GX010123.THM").write_bytes(b"thumb")
+
+            res = scan_camera_source(root, volume_label="NO_NAME", include_proxies=True, include_telemetry_raw=True)
+            self.assertEqual(res.camera_type, "GoPro")
+            self.assertEqual(res.total_files, 4)
+            self.assertEqual(res.proxy_count, 1)
+            self.assertEqual(res.paired_groups, 1)
+
+    def test_sony_m4root_multi_root_without_dcim(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            clip_dir = root / "PRIVATE" / "M4ROOT" / "CLIP"
+            sub_dir = root / "PRIVATE" / "M4ROOT" / "SUB"
+            clip_dir.mkdir(parents=True)
+            sub_dir.mkdir(parents=True)
+            (clip_dir / "C0001.MP4").write_bytes(b"master")
+            (clip_dir / "C0001M01.XML").write_bytes(b"<NonRealTimeMeta/>")
+            (sub_dir / "C0001S03.MP4").write_bytes(b"proxy")
+
+            self.assertTrue(has_camera_media_root(root))
+            res = scan_camera_source(root, volume_label="UNTITLED", include_proxies=True, include_telemetry_raw=True)
+            self.assertTrue(res.has_dcim)
+            self.assertEqual(res.camera_type, "Sony")
+            self.assertEqual(res.total_files, 3)
+            self.assertEqual(res.proxy_count, 1)
+            self.assertEqual(res.paired_groups, 1)
+
+            no_proxy = scan_camera_source(root, include_proxies=False, include_telemetry_raw=True)
+            self.assertEqual(no_proxy.total_files, 2)
+            self.assertEqual(no_proxy.proxy_count, 0)
+
+            no_sidecar = scan_camera_source(root, include_proxies=True, include_telemetry_raw=False)
+            self.assertEqual(no_sidecar.total_files, 2)
+            self.assertNotIn("C0001M01.XML", [f.file_name for f in no_sidecar.files])
+
+    def test_dji_family_split_and_dji_audio_root(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root_pocket = Path(tmp) / "pocket"
+            (root_pocket / "DCIM" / "DJI_001").mkdir(parents=True)
+            (root_pocket / "DCIM" / "DJI_001" / "DJI_20261221102000_0001_D.MP4").write_bytes(b"v")
+            self.assertEqual(scan_camera_source(root_pocket, volume_label="OSMO_POCKET_3").camera_type, "DJI_Pocket")
+
+            root_drone = Path(tmp) / "drone"
+            (root_drone / "DCIM" / "DJI_001").mkdir(parents=True)
+            (root_drone / "DCIM" / "DJI_001" / "DJI_20261221102000_0001_D.MP4").write_bytes(b"v")
+            self.assertEqual(scan_camera_source(root_drone, volume_label="MAVIC_3_PRO").camera_type, "DJI_Drone")
+
+            root_mic = Path(tmp) / "mic"
+            mic_dir = root_mic / "DJI_Audio_001"
+            mic_dir.mkdir(parents=True)
+            (mic_dir / "REC001.WAV").write_bytes(b"wav")
+            res_mic = scan_camera_source(root_mic, volume_label="NO_NAME")
+            self.assertTrue(res_mic.has_dcim)
+            self.assertEqual(res_mic.camera_type, "DJI_Mic")
+            self.assertEqual(res_mic.total_files, 1)
+
+    def test_mirrorless_raw_brand_detection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            cases = [
+                ("canon", "100CANON", "IMG_0001.CR3", "Canon"),
+                ("nikon", "100NCZ_8", "DSC_0001.NEF", "Nikon"),
+                ("fuji", "100_FUJI", "DSCF0001.RAF", "Fujifilm"),
+                ("pana", "100_PANA", "P1000001.RW2", "Panasonic"),
+                ("om", "100OLYMP", "P1010001.ORF", "OM_System"),
+            ]
+            for folder, sub, fname, expected in cases:
+                card = base / folder
+                d = card / "DCIM" / sub
+                d.mkdir(parents=True)
+                (d / fname).write_bytes(b"raw")
+                self.assertEqual(scan_camera_source(card).camera_type, expected)
+
+    def test_exif_and_mp4_mvhd_capture_date_extraction(self) -> None:
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            jpg = root / "IMG_1234.JPG"
+            img = Image.new("RGB", (8, 8), (10, 20, 30))
+            exif = img.getexif()
+            exif[36867] = "2026:07:14 15:22:10"
+            exif[306] = "2026:07:14 15:22:10"
+            img.save(jpg, format="JPEG", exif=exif.tobytes())
+            self.assertEqual(extract_capture_date(jpg.name, jpg), "2026-07-14")
+
+            target_ts = int(datetime(2026, 8, 19, 12, 0, 0, tzinfo=timezone.utc).timestamp()) + MP4_EPOCH_OFFSET
+            ftyp = struct.pack(">I4s4sI", 16, b"ftyp", b"isom", 0)
+
+            mvhd_v0_body = struct.pack(">IIII", 0, target_ts, target_ts, 1000) + b"\x00" * 8
+            mvhd_v0 = struct.pack(">I4s", 8 + len(mvhd_v0_body), b"mvhd") + mvhd_v0_body
+            moov_v0 = struct.pack(">I4s", 8 + len(mvhd_v0), b"moov") + mvhd_v0
+            mp4_v0 = root / "GX010123.MP4"
+            mp4_v0.write_bytes(ftyp + moov_v0)
+            self.assertEqual(extract_capture_date(mp4_v0.name, mp4_v0), "2026-08-19")
+
+            mvhd_v1_body = struct.pack(">IQQI", 0x01000000, target_ts, target_ts, 1000) + b"\x00" * 8
+            mvhd_v1 = struct.pack(">I4s", 8 + len(mvhd_v1_body), b"mvhd") + mvhd_v1_body
+            moov_v1 = struct.pack(">I4s", 8 + len(mvhd_v1), b"moov") + mvhd_v1
+            mp4_v1 = root / "C0042.MP4"
+            mp4_v1.write_bytes(ftyp + moov_v1)
+            self.assertEqual(extract_capture_date(mp4_v1.name, mp4_v1), "2026-08-19")
 
 
 if __name__ == "__main__":

@@ -74,28 +74,30 @@ const SHOTS = [
 
 const MARQUEE_ROW_1: Array<{ text: string; glyph: "sun" | "aperture" | "asterisk" | "rings" }> = [
   { text: "Insta360 X4", glyph: "sun" },
-  { text: "DJI Osmo Action", glyph: "aperture" },
-  { text: "Google Drive", glyph: "asterisk" },
-  { text: "Cloudflare R2", glyph: "rings" },
-  { text: "OneDrive", glyph: "sun" },
-  { text: "Studio NAS", glyph: "aperture" },
-  { text: "Insta360+ Cloud", glyph: "asterisk" },
+  { text: "GoPro HERO", glyph: "aperture" },
+  { text: "DJI Action / Pocket", glyph: "asterisk" },
+  { text: "Sony Alpha M4ROOT", glyph: "rings" },
+  { text: "Canon / Nikon / Fuji", glyph: "sun" },
+  { text: "Google Drive & R2", glyph: "aperture" },
+  { text: "Studio NAS", glyph: "asterisk" },
 ];
 
 const MARQUEE_ROW_2: Array<{ text: string; glyph: "sun" | "aperture" | "asterisk" | "rings" }> = [
-  { text: ".INSV Pairs", glyph: "rings" },
-  { text: ".LRV Proxies", glyph: "sun" },
-  { text: ".SRT Telemetry", glyph: "aperture" },
-  { text: ".DNG RAW", glyph: "asterisk" },
+  { text: ".INSV / .GX Pairs", glyph: "rings" },
+  { text: "Sony M4ROOT + XML", glyph: "sun" },
+  { text: "EXIF & MP4 Dates", glyph: "aperture" },
+  { text: ".CR3 / .NEF / .RAF", glyph: "asterisk" },
   { text: "SQLite SHA-256", glyph: "rings" },
   { text: "Windows 11 Acrylic", glyph: "sun" },
-  { text: "macOS Native", glyph: "aperture" },
+  { text: "macOS Native DMG", glyph: "aperture" },
 ];
 
 const CAMERAS = [
   { id: "insta360", label: "Insta360", sampleDir: "Camera01", file: "VID_20261226_091500_00_014.insv", size: "4.28 GB" },
+  { id: "gopro", label: "GoPro", sampleDir: "100GOPRO", file: "GX010123.MP4", size: "3.64 GB" },
   { id: "dji", label: "DJI Action", sampleDir: "DJI_001", file: "DJI_20261225184210_0012_D.MP4", size: "2.15 GB" },
-  { id: "dcim", label: "Generic DCIM", sampleDir: "100MEDIA", file: "DSC04819.ARW", size: "48.2 MB" },
+  { id: "sony", label: "Sony Alpha", sampleDir: "PRIVATE/M4ROOT/CLIP", file: "C0042.MP4", size: "5.12 GB" },
+  { id: "dcim", label: "Canon / Nikon / Fuji", sampleDir: "100CANON", file: "IMG_4819.CR3", size: "48.2 MB" },
 ];
 
 const TEMPLATES = [
@@ -107,39 +109,51 @@ const TEMPLATES = [
 const RELEASE_ROWS = [
   {
     platform: "Windows x64",
-    file: "CamUP-v0.3.0-windows-x64.zip",
-    meta: "80.1 MB · Download",
-    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-windows-x64.zip",
+    file: "CamUP-v0.4.0-windows-x64.zip",
+    meta: "Desktop App · Download",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.4.0/CamUP-v0.4.0-windows-x64.zip",
   },
   {
     platform: "Windows x64",
     file: "SHA256SUMS-windows-x64.txt",
     meta: "SHA-256 Checksum",
-    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/SHA256SUMS-windows-x64.txt",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.4.0/SHA256SUMS-windows-x64.txt",
   },
   {
     platform: "macOS arm64",
-    file: "CamUP-v0.3.0-macos-arm64.zip",
-    meta: "48.3 MB · Download",
-    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-arm64.zip",
+    file: "CamUP-v0.4.0-macos-arm64.dmg",
+    meta: "DMG Installer · Download",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.4.0/CamUP-v0.4.0-macos-arm64.dmg",
+  },
+  {
+    platform: "macOS arm64",
+    file: "CamUP-v0.4.0-macos-arm64.zip",
+    meta: "Portable ZIP · Download",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.4.0/CamUP-v0.4.0-macos-arm64.zip",
   },
   {
     platform: "macOS arm64",
     file: "SHA256SUMS-macos-arm64.txt",
     meta: "SHA-256 Checksum",
-    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/SHA256SUMS-macos-arm64.txt",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.4.0/SHA256SUMS-macos-arm64.txt",
   },
   {
     platform: "macOS x86_64",
-    file: "CamUP-v0.3.0-macos-x86_64.zip",
-    meta: "63.4 MB · Download",
-    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-x86_64.zip",
+    file: "CamUP-v0.4.0-macos-x86_64.dmg",
+    meta: "DMG Installer · Download",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.4.0/CamUP-v0.4.0-macos-x86_64.dmg",
+  },
+  {
+    platform: "macOS x86_64",
+    file: "CamUP-v0.4.0-macos-x86_64.zip",
+    meta: "Portable ZIP · Download",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.4.0/CamUP-v0.4.0-macos-x86_64.zip",
   },
   {
     platform: "macOS x86_64",
     file: "SHA256SUMS-macos-x86_64.txt",
     meta: "SHA-256 Checksum",
-    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/SHA256SUMS-macos-x86_64.txt",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.4.0/SHA256SUMS-macos-x86_64.txt",
   },
 ];
 
@@ -151,28 +165,28 @@ const CAPABILITY_ROWS = [
   },
   {
     code: "02",
-    name: "Paired sidecar preservation",
-    detail: "Keeps exact filenames for _00_.insv, _10_.insv, .lrv, .LRF, .SRT, and .DNG files.",
+    name: "Universal camera roots",
+    detail: "Scans DCIM, Sony PRIVATE/M4ROOT, Panasonic AVCHD, DJI_Audio, MP_ROOT, and STEREO.",
   },
   {
     code: "03",
+    name: "EXIF, MP4 & RAW sidecars",
+    detail: "Reads EXIF and mvhd capture dates while preserving .INSV, .LRV, .XML, .CR3, .NEF, and .RAF.",
+  },
+  {
+    code: "04",
     name: "SQLite WAL SHA-256 ledger",
     detail: "Local database (< 1 MB) skips already-verified clips and exports full CSV history.",
   },
   {
-    code: "04",
-    name: "Insta360+ Cloud bridge",
-    detail: "Portable staging with Base64-to-hex MD5 normalization and resumable cloud downloads.",
-  },
-  {
     code: "05",
-    name: "Windows 11 DWM glass chrome",
-    detail: "Native Acrylic, Mica, Mica Alt, and Solid modes with borderless custom window controls.",
+    name: "Windows 11 DWM & macOS DMG",
+    detail: "Native Acrylic/Mica glass on Windows plus full-bleed transparent titlebar DMGs on macOS.",
   },
   {
     code: "06",
-    name: "Tray auto-start & safeguards",
-    detail: "Silent USB watcher, configurable transfer speed caps, and daily upload-limit stops.",
+    name: "Custom rules & safeguards",
+    detail: "Map any card label or folder in Settings, with speed caps and upload-limit stops.",
   },
 ];
 
@@ -183,7 +197,11 @@ const FAQ_ITEMS = [
   },
   {
     q: "Which cameras are supported out of the box?",
-    a: "Insta360 (including paired _00_.insv, _10_.insv, and .lrv files), DJI Action (.MP4, .LRF, .SRT, .DNG), and generic DCIM volumes mounted over USB or SD card readers.",
+    a: "Insta360, GoPro, DJI (Action, Pocket, Drone, Mic), Sony Alpha (M4ROOT/SUB/XML), Canon EOS, Nikon, Fujifilm, Panasonic Lumix (AVCHD), OM System, Ricoh, Leica, Blackmagic, generic DCIM, and custom camera rules.",
+  },
+  {
+    q: "How does CamUP date clips without YYYYMMDD filenames?",
+    a: "For cameras like GoPro (GX010123.MP4), Sony (C0042.MP4), Canon (IMG_4819.CR3), and Nikon (DSC_1234.NEF), CamUP reads EXIF DateTimeOriginal and MP4/MOV mvhd headers directly before falling back to file timestamps.",
   },
   {
     q: "What cloud destinations work with CamUP?",
@@ -194,39 +212,35 @@ const FAQ_ITEMS = [
     a: "Every copied file is recorded in a local SQLite WAL ledger with its SHA-256 hash, size, and destination. Re-plugging the same card skips verified clips automatically.",
   },
   {
-    q: "Why does Windows 11 show real Acrylic and Mica glass?",
-    a: "CamUP pairs a WebView2 desktop shell with native Windows 11 DWM backdrop attributes and borderless custom chrome so Acrylic, Mica, Mica Alt, and Solid modes respond to your real wallpaper.",
-  },
-  {
     q: "Is CamUP free and open source?",
-    a: "Yes. Source code and prebuilt v0.3.0 releases are published on GitHub under the MITNC-1.0 license (MIT-style terms excluding Anthropic, PBC) with zero telemetry or account wall.",
+    a: "Yes. Source code and prebuilt v0.4.0 releases are published on GitHub under the MITNC-1.0 license (MIT-style terms excluding Anthropic, PBC) with zero telemetry or account wall.",
   },
 ];
 
 const RELEASES = {
   windows: {
     label: "Windows x64",
-    size: "80.1 MB",
-    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-windows-x64.zip",
+    size: "ZIP",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.4.0/CamUP-v0.4.0-windows-x64.zip",
     cmd: `python -m pip install -r requirements.txt
 cd frontend && npm ci && npm run build && cd ..
 python -m backend.main --mode app`,
   },
   arm64: {
     label: "macOS arm64",
-    size: "48.3 MB",
-    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-arm64.zip",
-    cmd: `# Double-click Install_CamUP.command, or:
+    size: "DMG",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.4.0/CamUP-v0.4.0-macos-arm64.dmg",
+    cmd: `# Open CamUP-v0.4.0-macos-arm64.dmg, drag to /Applications, then:
 xattr -cr /Applications/CamUP.app
-python -B build_mac.py`,
+open -a CamUP`,
   },
   x64mac: {
     label: "macOS x86_64",
-    size: "63.4 MB",
-    url: "https://github.com/eugmars825/CamUP/releases/download/v0.3.0/CamUP-v0.3.0-macos-x86_64.zip",
-    cmd: `xattr -cr /Applications/CamUP.app
-python -m pip install -r requirements.txt pyinstaller httpx
-python -B build_mac.py`,
+    size: "DMG",
+    url: "https://github.com/eugmars825/CamUP/releases/download/v0.4.0/CamUP-v0.4.0-macos-x86_64.dmg",
+    cmd: `# Open CamUP-v0.4.0-macos-x86_64.dmg, drag to /Applications, then:
+xattr -cr /Applications/CamUP.app
+open -a CamUP`,
   },
 };
 
@@ -616,13 +630,13 @@ export function App() {
             <div className="hero-spacer" aria-hidden="true" />
             <div className="hero-manifesto">
               <p className="manifesto-lead">
-                It happens like this: you plug in, CamUP backs up. Local Windows and macOS desktop backup for Insta360, DJI Action, and DCIM cameras. Without touching originals.
+                It happens like this: you plug in, CamUP backs up. Local Windows and macOS desktop backup for Insta360, GoPro, DJI, Sony, Canon, Nikon, Fujifilm, and DCIM/M4ROOT cameras. Without touching originals.
               </p>
               <div className="manifesto-meta">
-                <p className="manifesto-tag">(v0.3.0 | Windows 11 Acrylic &amp; macOS)</p>
+                <p className="manifesto-tag">(v0.4.0 | Windows 11 Acrylic &amp; macOS DMG)</p>
                 <div className="manifesto-cta-row">
                   <a className="btn-sun-pill" href="#downloads">
-                    <span>Download v0.3.0</span>
+                    <span>Download v0.4.0</span>
                     <ArrowRightIcon size={15} />
                   </a>
                   <a className="btn-underline" href="https://github.com/eugmars825/CamUP">
@@ -655,7 +669,7 @@ export function App() {
               <CamUPWordmark className="edge-wordmark" />
             </div>
             <div className="legal-row">
-              <span>CamUP v0.3.0 · MITNC-1.0</span>
+              <span>CamUP v0.4.0 · MITNC-1.0</span>
               <span>Copy-and-Keep · Local SQLite SHA-256</span>
             </div>
           </div>
@@ -932,7 +946,7 @@ export function App() {
           <div className="hud-pad">
             <div className="index-head">
               <h2 className="display-title index-title">Index</h2>
-              <span className="index-year tabular-nums">v0.3.0</span>
+              <span className="index-year tabular-nums">v0.4.0</span>
               <span className="index-year tabular-nums">2026</span>
             </div>
 
@@ -946,7 +960,7 @@ export function App() {
                   onClick={() => toggleIndexGroup("releases")}
                 >
                   <span className="index-cat-name">Release Archives</span>
-                  <span className="index-cat-count tabular-nums">06 Assets</span>
+                  <span className="index-cat-count tabular-nums">08 Assets</span>
                   <span className={`index-cat-arrow${openIndexGroup === "releases" ? " is-open" : ""}`} aria-hidden="true">
                     <ArrowUpIcon size={16} />
                   </span>
@@ -1049,16 +1063,16 @@ export function App() {
             <div className="footer-col">
               <h2 className="footer-heading">Direct Downloads</h2>
               <a className="btn-underlined footer-link" href={RELEASES.windows.url}>
-                Windows x64 · 80.1 MB
+                Windows x64 · Portable ZIP
               </a>
               <a className="btn-underlined footer-link" href={RELEASES.arm64.url}>
-                macOS arm64 · 48.3 MB
+                macOS arm64 · DMG Installer
               </a>
               <a className="btn-underlined footer-link" href={RELEASES.x64mac.url}>
-                macOS x86_64 · 63.4 MB
+                macOS x86_64 · DMG Installer
               </a>
-              <a className="btn-underlined footer-link" href="https://github.com/eugmars825/CamUP/releases/tag/v0.3.0">
-                All v0.3.0 Release Assets
+              <a className="btn-underlined footer-link" href="https://github.com/eugmars825/CamUP/releases/tag/v0.4.0">
+                All v0.4.0 Release Assets
               </a>
             </div>
 
@@ -1124,7 +1138,7 @@ export function App() {
               <CamUPWordmark className="edge-wordmark footer-wordmark" />
             </div>
             <div className="legal-row footer-legal">
-              <span>CamUP v0.3.0 · Licensed under MITNC-1.0 (Excluding Anthropic, PBC)</span>
+              <span>CamUP v0.4.0 · Licensed under MITNC-1.0 (Excluding Anthropic, PBC)</span>
               <span>Zero Telemetry · Copy-and-Keep Backup</span>
             </div>
           </div>

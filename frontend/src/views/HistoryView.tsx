@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
-import { cameraDisplayName, formatBytes, formatTimestamp, statusLabel } from "../format";
+import { CAMERA_PROFILE_OPTIONS, cameraDisplayName, formatBytes, formatTimestamp, statusLabel } from "../format";
 import type { BackupItem, Destination, LedgerTotals } from "../types";
 import { IconAlert, IconCheck, IconCopy, IconDownload, IconLedger } from "../components/Icons";
 
@@ -137,9 +137,11 @@ export function HistoryView({ destinations, onNavigateDock, onNotify }: HistoryV
         </label>
         <select id="history-camera" className="select" value={camera} onChange={(ev) => setCamera(ev.target.value)}>
           <option value="">All cameras</option>
-          <option value="Insta360">Insta360</option>
-          <option value="DJI_Action">DJI Action</option>
-          <option value="USB_Camera">USB Camera</option>
+          {CAMERA_PROFILE_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.value === "USB_Camera" ? "USB Camera" : opt.label}
+            </option>
+          ))}
           <option value="Insta360_Cloud">Insta360+ Cloud</option>
         </select>
 

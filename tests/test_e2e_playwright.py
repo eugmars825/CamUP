@@ -667,9 +667,10 @@ def run_mocked_hardware_and_cloud_flow(
     preview_modal.wait_for(state="visible")
     preview_modal.get_by_role("button", name="Retry Preview").wait_for(state="visible", timeout=5000)
     preview_modal.get_by_role("button", name="Retry Preview").click()
-    preview_modal.locator("img.preview-media").wait_for(state="visible", timeout=5000)
-    natural_w = preview_modal.locator("img.preview-media").evaluate("el => el.complete && el.naturalWidth")
-    assert natural_w > 0, "Expected retried preview image to load with naturalWidth > 0"
+    img_loc = preview_modal.locator("img.preview-media")
+    img_loc.wait_for(state="visible", timeout=5000)
+    img_handle = img_loc.element_handle(timeout=5000)
+    page.wait_for_function("el => el.complete && el.naturalWidth > 0", arg=img_handle, timeout=5000)
     preview_modal.get_by_role("button", name="Close dialog").click()
     page.locator("[role='dialog']").last.get_by_role("button", name="Close dialog").click()
     assert page.locator("[role='dialog']").count() == 0
@@ -1276,7 +1277,28 @@ def run_e2e(screenshot_dir: Path | None = None) -> list[str]:
                 assert page.input_value("#bw-limit") == "120"
                 assert page.get_attribute("html", "data-material") == "mica_alt"
                 assert page.get_attribute("html", "data-theme") == "light"
-                evidence.append("Rules & System -> Appearance sync, 3 switches, template preview, smooth numeric draft/clamp, Discard, Save, reload pass")
+
+                # Custom camera rules add, validation, save, reload persistence, and remove.
+                page.get_by_role("button", name="Add Rule").click()
+                page.wait_for_selector("text=Enter a camera name for the rule.")
+                page.fill("#custom-rule-camera", "Sony_FX3")
+                page.get_by_role("button", name="Add Rule").click()
+                page.wait_for_selector("text=Provide a volume label match, a folder match, or both.")
+                page.fill("#custom-rule-label", "FX3_CARD")
+                page.get_by_role("button", name="Add Rule").click()
+                page.wait_for_selector(".custom-rule-chip:has-text('Sony_FX3')")
+                page.get_by_role("button", name="Save Rules").click()
+                page.wait_for_selector("text=Rules saved")
+
+                page.reload(wait_until="networkidle")
+                page.get_by_role("button", name="Rules & System").click()
+                page.wait_for_selector(".custom-rule-chip:has-text('Sony_FX3')")
+                page.get_by_role("button", name="Remove rule Sony_FX3").click()
+                page.get_by_role("button", name="Save Rules").click()
+                page.wait_for_selector("text=Rules saved")
+                assert page.locator(".custom-rule-chip").count() == 0
+
+                evidence.append("Rules & System -> Appearance sync, 3 switches, template preview, numeric clamp, custom camera rules CRUD, Save, reload pass")
 
                 # Switch back to Mica + Dark for clean mobile screenshot check.
                 select_material(page, "settings-material-menu", "mica", "Mica", appearance_calls)

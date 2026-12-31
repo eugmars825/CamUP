@@ -11,9 +11,29 @@ from typing import Literal
 
 from .config import BIN_DIR, FFMPEG_NAME
 
-IMAGE_EXTS = {".jpg", ".jpeg", ".insp", ".png", ".heic", ".dng", ".raw", ".arw", ".cr2", ".cr3"}
+IMAGE_EXTS = {
+    ".jpg",
+    ".jpeg",
+    ".insp",
+    ".png",
+    ".heic",
+    ".heif",
+    ".hif",
+    ".dng",
+    ".raw",
+    ".arw",
+    ".cr2",
+    ".cr3",
+    ".nef",
+    ".nrw",
+    ".raf",
+    ".orf",
+    ".rw2",
+    ".pef",
+    ".3fr",
+}
 PREVIEWABLE_IMAGE_EXTS = {".jpg", ".jpeg", ".insp", ".png"}
-VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".insv", ".lrv", ".lrf"}
+VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".mxf", ".mts", ".braw", ".insv", ".lrv", ".lrf"}
 
 
 def _creation_flags() -> int:
@@ -98,8 +118,24 @@ def _save_resized_image(
     except Exception:
         tmp_path.unlink(missing_ok=True)
 
-    # Fallback to ffmpeg for RAW formats (.dng/.raw/.arw/.cr2/.cr3) Pillow cannot decode.
-    if src_path.suffix.lower() in {".dng", ".raw", ".arw", ".cr2", ".cr3"}:
+    # Fallback to ffmpeg for RAW and HEIF formats Pillow cannot decode.
+    if src_path.suffix.lower() in {
+        ".dng",
+        ".raw",
+        ".arw",
+        ".cr2",
+        ".cr3",
+        ".nef",
+        ".nrw",
+        ".raf",
+        ".orf",
+        ".rw2",
+        ".pef",
+        ".3fr",
+        ".heic",
+        ".heif",
+        ".hif",
+    }:
         ffmpeg = find_ffmpeg_executable()
         if ffmpeg:
             ff_tmp = dest_path.with_name(f"{dest_path.name}.tmp.jpg")
