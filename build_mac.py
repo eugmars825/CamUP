@@ -10,6 +10,7 @@ import platform
 import plistlib
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,15 @@ import zipfile
 from pathlib import Path
 
 from backend.tray import ensure_mac_icon
+from scripts.package_macos_portable import (
+    FAT_MAGIC_BE,
+    FAT_MAGIC_LE,
+    MACHO_64_BE,
+    MACHO_64_LE,
+    verify_macho_arch,
+)
+
+MACHO_MAGICS = {FAT_MAGIC_BE, FAT_MAGIC_LE, MACHO_64_BE, MACHO_64_LE}
 
 ROOT_DIR = Path(__file__).resolve().parent
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
@@ -244,6 +254,48 @@ def _audit_dmg(dmg_path: Path) -> None:
                 subprocess.run(["hdiutil", "detach", str(mnt), "-force"], check=False)
 
 
+def _is_macho_file(path: Path) -> bool:
+    try:
+        with path.open("rb") as fh:
+            header = fh.read(4)
+    except OSError:
+        return False
+    if len(header) < 4:
+        return False
+    magic_be = struct.unpack_from(">I", header, 0)[0]
+    magic_le = struct.unpack_from("<I", header, 0)[0]
+    return magic_be in MACHO_MAGICS or magic_le in MACHO_MAGICS
+
+
+def _audit_app_macho(app_bundle: Path, arch: str) -> int:
+    contents = app_bundle / "Contents"
+    required = {
+        "Contents/MacOS/CamUP",
+        "Contents/Resources/bin/rclone",
+        "Contents/Resources/bin/instapi360",
+    }
+    checked = 0
+    seen_required: set[str] = set()
+    for path in sorted(contents.rglob("*")):
+        if not path.is_file() or path.is_symlink():
+            continue
+        if not _is_macho_file(path):
+            continue
+        rel = path.relative_to(app_bundle).as_posix()
+        verify_macho_arch(path.read_bytes(), arch, rel)
+        checked += 1
+        if rel in required:
+            seen_required.add(rel)
+
+    missing_req = sorted(required - seen_required)
+    if missing_req:
+        raise RuntimeError(f"Required Mach-O binaries missing or unchecked for {arch}: {missing_req}")
+    if checked < 3:
+        raise RuntimeError(f"Expected at least 3 Mach-O binaries in {app_bundle}, verified {checked}")
+    print(f"Verified {checked} Mach-O binaries in CamUP.app for {arch}")
+    return checked
+
+
 def _audit_zip(zip_path: Path, root_name: str) -> None:
     bad_re = re.compile(
         r"(^[^/]+/(data|staging|previews|webview2|_staging)/"
@@ -301,6 +353,8 @@ def main() -> int:
         "--clean",
         "--onedir",
         "--windowed",
+        "--target-arch",
+        arch,
         "--name",
         "CamUP",
         "--osx-bundle-identifier",
@@ -342,6 +396,15 @@ def main() -> int:
     )
     if sign.returncode != 0:
         raise RuntimeError(f"codesign failed with exit code {sign.returncode}")
+
+    verify_sign = subprocess.run(
+        ["codesign", "--verify", "--deep", "--strict", str(APP_BUNDLE)],
+        check=False,
+    )
+    if verify_sign.returncode != 0:
+        raise RuntimeError(f"codesign verify failed with exit code {verify_sign.returncode}")
+
+    _audit_app_macho(APP_BUNDLE, arch)
 
     exe_path = APP_BUNDLE / "Contents" / "MacOS" / "CamUP"
     if not exe_path.is_file():

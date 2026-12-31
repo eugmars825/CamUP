@@ -23,23 +23,53 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
-            arch: arm64
-            rclone_arch: arm64
-            instapi_arch: aarch64-apple-darwin
           - runner: macos-26-intel
             arch: x86_64
             rclone_arch: amd64
             instapi_arch: x86_64-apple-darwin
+            cross_build: false
+          - runner: macos-26-intel
+            arch: arm64
+            rclone_arch: arm64
+            instapi_arch: aarch64-apple-darwin
+            cross_build: true
     runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Python 3.12
+        if: ${{ !matrix.cross_build }}
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Set up Universal2 Python 3.12 for arm64 cross-build
+        if: ${{ matrix.cross_build }}
+        run: |
+          set -euo pipefail
+          PY_BIN="/Library/Frameworks/Python.framework/Versions/3.12/bin/python3"
+          PY_FW="/Library/Frameworks/Python.framework/Versions/3.12/Python"
+          NEED_INSTALL=1
+          if [ -x "${PY_BIN}" ] && [ -f "${PY_FW}" ]; then
+            ARCHS="$(lipo -archs "${PY_FW}")"
+            echo "Found framework Python 3.12 archs: ${ARCHS}"
+            if [[ "${ARCHS}" == *"x86_64"* && "${ARCHS}" == *"arm64"* ]]; then
+              NEED_INSTALL=0
+            fi
+          fi
+          if [ "${NEED_INSTALL}" -eq 1 ]; then
+            curl -fsSL "https://www.python.org/ftp/python/3.12.10/python-3.12.10-macos11.pkg" -o /tmp/python-3.12.10-macos11.pkg
+            sudo installer -pkg /tmp/python-3.12.10-macos11.pkg -target /
+            rm -f /tmp/python-3.12.10-macos11.pkg
+          fi
+          ARCHS="$(lipo -archs "${PY_FW}")"
+          echo "Verified framework Python 3.12 archs: ${ARCHS}"
+          test "${ARCHS}" != ""
+          [[ "${ARCHS}" == *"x86_64"* && "${ARCHS}" == *"arm64"* ]]
+          "${PY_BIN}" -m venv "${RUNNER_TEMP}/venv_arm64"
+          echo "${RUNNER_TEMP}/venv_arm64/bin" >> "${GITHUB_PATH}"
+          lipo -archs "${RUNNER_TEMP}/venv_arm64/bin/python"
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -67,7 +97,12 @@ jobs:
       - name: Install Python build and runtime dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pyinstaller httpx
+          if [ "${{ matrix.cross_build }}" = "true" ]; then
+            python -m pip install -r requirements.txt pyinstaller httpx delocate
+            python -B scripts/prepare_universal2_wheels.py --target-arch "${{ matrix.arch }}"
+          else
+            python -m pip install -r requirements.txt pyinstaller httpx
+          fi
 
       - name: Run unit tests
         run: python -B -m unittest discover -s tests -p "test_*.py" -v
@@ -91,7 +126,11 @@ jobs:
 
       - name: Build, sign, smoke-test, and package CamUP.app
         run: |
-          python -B build_mac.py --version "${{ steps.meta.outputs.tag }}" --arch "${{ matrix.arch }}" --out-dir release_out
+          if [ "${{ matrix.cross_build }}" = "true" ]; then
+            python -B build_mac.py --version "${{ steps.meta.outputs.tag }}" --arch "${{ matrix.arch }}" --out-dir release_out --skip-smoke-test
+          else
+            python -B build_mac.py --version "${{ steps.meta.outputs.tag }}" --arch "${{ matrix.arch }}" --out-dir release_out
+          fi
 
       - name: Upload macOS release assets
         env:

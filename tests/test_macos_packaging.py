@@ -9,7 +9,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from build_mac import _format_sha256sums, _patch_info_plist
+from build_mac import _audit_app_macho, _format_sha256sums, _patch_info_plist
 from scripts.package_macos_portable import (
     FAT_MAGIC_BE,
     MACHO_64_LE,
@@ -17,6 +17,7 @@ from scripts.package_macos_portable import (
     build_package,
     verify_macho_arch,
 )
+from scripts.prepare_universal2_wheels import is_macho_bytes
 
 
 def _fake_macho64_le(cputype: int) -> bytes:
@@ -124,6 +125,35 @@ class MacOSPackagingTests(unittest.TestCase):
             f"{'a' * 64}  CamUP-v0.3.0-macos-x86_64.dmg\n"
             f"{'b' * 64}  CamUP-v0.3.0-macos-x86_64.zip\n",
         )
+
+    def test_is_macho_bytes(self) -> None:
+        self.assertTrue(is_macho_bytes(_fake_macho64_le(0x0100000C)[:4]))
+        self.assertTrue(is_macho_bytes(_fake_fat_be([0x01000007, 0x0100000C])[:4]))
+        self.assertFalse(is_macho_bytes(b"MZ\x90\x00"))
+        self.assertFalse(is_macho_bytes(b"abc"))
+
+    def test_audit_app_macho_accepts_matching_and_rejects_mismatched(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for arch, cpu in (("arm64", 0x0100000C), ("x86_64", 0x01000007)):
+                bundle = Path(tmp) / f"CamUP-{arch}.app"
+                macos_dir = bundle / "Contents" / "MacOS"
+                bin_dir = bundle / "Contents" / "Resources" / "bin"
+                fw_dir = bundle / "Contents" / "Frameworks"
+                macos_dir.mkdir(parents=True)
+                bin_dir.mkdir(parents=True)
+                fw_dir.mkdir(parents=True)
+                (macos_dir / "CamUP").write_bytes(_fake_macho64_le(cpu))
+                (bin_dir / "rclone").write_bytes(_fake_macho64_le(cpu))
+                (bin_dir / "instapi360").write_bytes(_fake_macho64_le(cpu))
+                (fw_dir / "ext.so").write_bytes(_fake_macho64_le(cpu))
+                (fw_dir / "readme.txt").write_text("not macho", encoding="utf-8")
+
+                self.assertEqual(_audit_app_macho(bundle, arch), 4)
+
+            bad_bundle = Path(tmp) / "CamUP-arm64.app"
+            (bad_bundle / "Contents" / "Frameworks" / "wrong.so").write_bytes(_fake_macho64_le(0x01000007))
+            with self.assertRaises(ValueError):
+                _audit_app_macho(bad_bundle, "arm64")
 
 
 if __name__ == "__main__":
