@@ -26,4 +26,13 @@ for (const name of files) {
 const iconSrc = path.join(repoRoot, "docs", "icon.svg");
 if (!fs.existsSync(iconSrc)) throw new Error(`Missing icon: ${iconSrc}`);
 fs.copyFileSync(iconSrc, path.join(siteRoot, "public", "favicon.svg"));
-console.log(`Synced ${files.length} CamUP screenshots and favicon.svg`);
+
+const socialSrc = path.join(repoRoot, "docs", "social-preview.png");
+if (!fs.existsSync(socialSrc)) throw new Error(`Missing social preview: ${socialSrc}`);
+fs.copyFileSync(socialSrc, path.join(siteRoot, "public", "social-preview.png"));
+
+const videoSrc = path.join(repoRoot, "docs", "camup-demo-16x9.mp4");
+if (!fs.existsSync(videoSrc)) throw new Error(`Missing demo video: ${videoSrc}`);
+fs.copyFileSync(videoSrc, path.join(outDir, "camup-demo-16x9.mp4"));
+
+console.log(`Synced ${files.length} CamUP screenshots, demo reel, social preview, and favicon.svg`);

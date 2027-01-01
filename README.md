@@ -4,13 +4,15 @@
   <p>Automatic USB and cloud backup desktop app for Insta360, GoPro, DJI, Sony, Canon, Nikon, Fujifilm, and DCIM/M4ROOT cameras.</p>
   <p>
     <a href="https://github.com/eugmars825/CamUP/releases/tag/v0.4.0"><img src="https://img.shields.io/badge/Release-v0.4.0-e07a2e.svg" alt="Release v0.4.0" /></a>
-    <a href="https://eugmars825.github.io/CamUP/"><img src="https://img.shields.io/badge/Website-CamUP-2b2620.svg" alt="Website" /></a>
+    <a href="https://camup-app.pages.dev/"><img src="https://img.shields.io/badge/Website-CamUP-2b2620.svg" alt="Website" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red.svg" alt="License: MITNC-1.0" /></a>
   </p>
 </div>
 
 <p align="center">
   <img src="docs/social-preview.png" alt="CamUP v0.4.0 desktop backup console" width="880" />
+  <br />
+  <sub>Watch the 15s 16:9 showcase reel on the <a href="https://camup-app.pages.dev/#console">live website</a> or open <a href="docs/camup-demo-16x9.mp4">camup-demo-16x9.mp4</a>.</sub>
 </p>
 
 CamUP is a local Windows and macOS desktop application for automatic USB media backup from Insta360, GoPro, DJI (Action, Pocket, Drone, Mic), Sony Alpha (`M4ROOT`), Canon EOS, Nikon, Fujifilm, Panasonic Lumix (`AVCHD`), OM System, Ricoh, Leica, Blackmagic, and generic DCIM cameras to Google Drive, other rclone clouds (OneDrive, Dropbox, S3/R2, Backblaze B2, SFTP, WebDAV), and local or NAS folders. It also supports browsing and backing up Insta360+ Cloud libraries through local staging.

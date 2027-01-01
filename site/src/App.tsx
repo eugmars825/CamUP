@@ -41,10 +41,30 @@ const MATERIALS: Array<{ id: Material; label: string; desc: string }> = [
   { id: "solid", label: "Solid", desc: "Opaque flat Swiss surface" },
 ];
 
-const SHOTS = [
+interface ShotItem {
+  id: string;
+  label: string;
+  kind: "video" | "image";
+  src: string;
+  poster?: string;
+  alt: string;
+  caption: string;
+}
+
+const SHOTS: ShotItem[] = [
+  {
+    id: "reel",
+    label: "Demo Reel",
+    kind: "video",
+    src: "./media/camup-demo-16x9.mp4",
+    poster: "./media/01-live-dock-dark.png",
+    alt: "CamUP v0.4.0 16:9 3D showcase video featuring Darkroom optical ingest bench, SD card dock, and verified cloud backup",
+    caption: "15s 16:9 Showcase Reel: Darkroom optical ingest bench, live USB camera detection, SHA-256 verification, and cloud/NAS fan-out.",
+  },
   {
     id: "dock",
     label: "Live Dock",
+    kind: "image",
     src: "./media/01-live-dock-dark.png",
     alt: "CamUP Live Dock in Darkroom Acrylic Mode showing live USB camera detection for Insta360, GoPro, DJI, Sony M4ROOT, and DCIM cameras",
     caption: "Live Dock (Darkroom Acrylic): detects universal camera volumes (Insta360, GoPro, DJI, Sony M4ROOT, and DCIM) automatically.",
@@ -52,6 +72,7 @@ const SHOTS = [
   {
     id: "dest",
     label: "Destinations",
+    kind: "image",
     src: "./media/02-destinations.png",
     alt: "CamUP Destinations view in Darkroom Acrylic Mode showing multi-target backup fan-out across clouds and NAS",
     caption: "Destinations (Darkroom Acrylic): multi-target fan-out to Google Drive, Studio NAS, and Cloudflare R2.",
@@ -59,6 +80,7 @@ const SHOTS = [
   {
     id: "history",
     label: "Backup History",
+    kind: "image",
     src: "./media/03-backup-history.png",
     alt: "CamUP Backup History view in Darkroom Acrylic Mode with searchable SQLite deduplication ledger",
     caption: "Backup History (Darkroom Acrylic): searchable SQLite SHA-256 ledger with CSV export.",
@@ -66,6 +88,7 @@ const SHOTS = [
   {
     id: "rules",
     label: "Rules (Daylight)",
+    kind: "image",
     src: "./media/04-rules-daylight.png",
     alt: "CamUP Rules and System in Daylight Acrylic Mode showing Appearance, Software Updates, and tray startup controls",
     caption: "Rules & System (Daylight Acrylic): Appearance, Software Updates (auto-scan and one-click verified install), and tray startup.",
@@ -289,9 +312,12 @@ export function App() {
   const matMenuRef = useRef<HTMLDivElement>(null);
   const matTriggerRef = useRef<HTMLButtonElement>(null);
 
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   const shotIdx = Math.max(0, SHOTS.findIndex((s) => s.id === shotId));
   const shot = SHOTS[shotIdx];
-  const lightboxShot = lightboxShotId ? SHOTS.find((s) => s.id === lightboxShotId) ?? shot : null;
+  const lightboxShot = lightboxShotId ? SHOTS.find((s) => s.id === lightboxShotId && s.kind !== "video") ?? null : null;
   const camera = CAMERAS.find((c) => c.id === cameraId) ?? CAMERAS[0];
   const tpl = TEMPLATES.find((t) => t.id === tplId) ?? TEMPLATES[0];
   const activeMat = MATERIALS.find((m) => m.id === material) ?? MATERIALS[0];
@@ -737,29 +763,47 @@ export function App() {
             <div className="console-stage">
               <span className="stage-backdrop" aria-hidden="true" />
               <div className="stage-inner">
-                <button
-                  type="button"
-                  className="stage-screen-btn"
-                  data-open-lightbox
-                  aria-label={`Inspect ${shot.label} screenshot full size`}
-                  onClick={() => setLightboxShotId(shot.id)}
-                >
-                  <AnimatePresence mode="wait">
-                    <motion.img
+                {shot.kind === "video" ? (
+                  <div className="stage-screen-media">
+                    <video
                       key={shot.id}
+                      className="stage-screen-video"
                       src={shot.src}
-                      alt={shot.alt}
-                      width={1360}
-                      height={900}
-                      fetchPriority="high"
-                      className="stage-screen-img"
-                      initial={{ opacity: 0.9 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0.9 }}
-                      transition={{ duration: 0.16 }}
+                      poster={shot.poster}
+                      autoPlay={!prefersReducedMotion}
+                      loop
+                      muted
+                      playsInline
+                      controls
+                      preload="metadata"
+                      aria-label={shot.alt}
                     />
-                  </AnimatePresence>
-                </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="stage-screen-btn"
+                    data-open-lightbox
+                    aria-label={`Inspect ${shot.label} screenshot full size`}
+                    onClick={() => setLightboxShotId(shot.id)}
+                  >
+                    <AnimatePresence mode="wait">
+                      <motion.img
+                        key={shot.id}
+                        src={shot.src}
+                        alt={shot.alt}
+                        width={1360}
+                        height={900}
+                        fetchPriority="high"
+                        className="stage-screen-img"
+                        initial={{ opacity: 0.9 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0.9 }}
+                        transition={{ duration: 0.16 }}
+                      />
+                    </AnimatePresence>
+                  </button>
+                )}
 
                 <div className="stage-bar">
                   <div className="stage-bar-left">
@@ -786,14 +830,26 @@ export function App() {
                   </div>
                   <div className="stage-bar-right">
                     <p className="stage-caption">{shot.caption}</p>
-                    <button
-                      type="button"
-                      className="hairline-btn"
-                      onClick={() => setLightboxShotId(shot.id)}
-                    >
-                      <ExpandIcon size={14} />
-                      <span>Full Size</span>
-                    </button>
+                    {shot.kind === "video" ? (
+                      <a
+                        className="hairline-btn"
+                        href={shot.src}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <ExpandIcon size={14} />
+                        <span>Open MP4</span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        className="hairline-btn"
+                        onClick={() => setLightboxShotId(shot.id)}
+                      >
+                        <ExpandIcon size={14} />
+                        <span>Full Size</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1100,10 +1156,10 @@ export function App() {
               <a className="btn-underlined footer-link" href="https://github.com/eugmars825/CamUP/issues">
                 Report a Bug
               </a>
-              <a className="btn-underlined footer-link" href="https://eugmars825.github.io/">
+              <a className="btn-underlined footer-link" href="https://eugmars.pages.dev/">
                 All Projects
               </a>
-              <a className="btn-underlined footer-link" href="https://eugmars825.github.io/robots.txt">
+              <a className="btn-underlined footer-link" href="/robots.txt">
                 robots.txt
               </a>
             </div>

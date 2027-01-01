@@ -764,6 +764,24 @@
   display: block;
 }
 
+.stage-screen-media {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0e0c0a;
+}
+
+.stage-screen-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  object-fit: cover;
+  background: #0e0c0a;
+}
+
 .stage-bar {
   display: flex;
   align-items: center;
